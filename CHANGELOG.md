@@ -2,7 +2,7 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
-## 0.2.5 — Unreleased (release candidate)
+## 0.2.5 — 2026-11-28
 
 - Updated all five Acorde engine crates from v1.2.17 to v2.0.0, and synchronized the engine label, SoundFont provider version, and dependency evidence.
 - Desktop SoundFont loading now passes a validated `.sf2`/`.sf3` file path to the engine instead of sending every byte through the JSON request. SoundFonts up to 64 MiB (the Acorde 2.0.0 asset limit) now load; before, files above roughly 16 MiB exceeded the engine request limit. Larger files are reported as `too-large` and fall back to the oscillator. Raising the Acorde limit is tracked in kent-tokyo/acorde#507.

@@ -1,6 +1,6 @@
 # Release QA evidence
 
-The release candidate is Acorde Composer v0.2.5 with `acorde` v2.0.0. Evidence from older releases must not be reused for this version.
+The published app is Acorde Composer v0.2.5 with `acorde` v2.0.0. Evidence from older releases must not be reused for this version.
 
 ## Manual release QA
 
