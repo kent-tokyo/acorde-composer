@@ -48,3 +48,5 @@ npm run test:playground
 `npm run pack` builds the local package and artifact manifest. `npm run check:candidate:strict` checks tests plus Acorde provenance, but it does not replace signed-package or real-machine QA. The 20 manual release scenarios remain separate; `not-run` is never a pass.
 
 Start with the [documentation index](docs/README.md), [QA guide](qa/README.md), and [CHANGELOG](CHANGELOG.md).
+
+A development-time comparison with music21, Verovio, MuseScore 3, and OpenSheetMusicDisplay (MusicXML round-trip retention and speed) is in [docs/competitor-comparison.md](docs/competitor-comparison.md). It is not a release claim.

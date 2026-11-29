@@ -48,3 +48,5 @@ npm run test:playground
 `npm run pack`生成本地 package 和 artifact manifest。`npm run check:candidate:strict`检查测试和 Acorde provenance，但不能替代已签名 package 或真机 QA。20 项手动 release scenario 属于独立门槛；`not-run`不等于通过。
 
 更多信息请从[文档索引](docs/README.md)、[QA指南](qa/README.md)和[CHANGELOG](CHANGELOG.md)开始。
+
+与 music21、Verovio、MuseScore 3 和 OpenSheetMusicDisplay 的对比（MusicXML 往返保留率与速度）见 [docs/competitor-comparison.md](docs/competitor-comparison.md)。这是开发阶段的测量，不代表发布版本的性能。
