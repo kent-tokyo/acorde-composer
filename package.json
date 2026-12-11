@@ -18,6 +18,8 @@
     "assemble:playground": "node scripts/assemble-playground-site.cjs",
     "build:engine-wasm": "node scripts/build-engine-wasm.cjs",
     "test:engine-wasm": "node scripts/test-engine-wasm.cjs",
+    "build:web": "node scripts/build-web.cjs",
+    "test:web": "node scripts/test-web-app.cjs",
     "test:playground": "node scripts/assemble-playground-site.cjs && node scripts/test-playground-e2e.cjs --site-dir _site",
     "test:workspace": "node scripts/test-musescore-workspace-e2e.cjs",
     "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check src/app.js && node scripts/validate-notation-coverage.cjs && node scripts/verify-notation-roundtrip.cjs && node scripts/validate-release-qa-fixtures.cjs && node scripts/validate-performance-benchmark.cjs && node scripts/validate-performance-results.cjs && node scripts/validate-cold-start-results.cjs && node scripts/validate-playback-results.cjs && node scripts/validate-render-results.cjs && cargo check --manifest-path engine/Cargo.toml",
@@ -44,7 +46,8 @@
     "@electron/notarize": "^2.5.0",
     "@playwright/test": "^1.63.0",
     "electron": "^38.0.0",
-    "electron-builder": "^26.0.0"
+    "electron-builder": "^26.0.0",
+    "esbuild": "^0.28.2"
   },
   "build": {
     "appId": "io.acorde.composer",

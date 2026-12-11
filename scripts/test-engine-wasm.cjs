@@ -53,7 +53,7 @@ const server = http.createServer((request, response) => {
     await page.goto(`${base}/`);
     const result = await page.evaluate(async ({ base, xml }) => {
       const { createEngineClient } = await import(`${base}/engine/engine-client.js`);
-      const engine = createEngineClient();
+      const engine = createEngineClient({ workerUrl: `${base}/engine/engine-worker.js` });
       const out = {};
       out.ready = await engine.request({ op: 'inspect_engine' });
       const score = await engine.request({ op: 'parse_musicxml', xml });

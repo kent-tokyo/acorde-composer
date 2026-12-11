@@ -11,3 +11,4 @@ ROADMAP.archive.md
 /acorde
 engine-wasm/target/
 src/engine/pkg/
+src/host/dist/

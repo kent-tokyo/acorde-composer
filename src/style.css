@@ -451,3 +451,19 @@ select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .new-score-grid input, .new-score-grid select { min-height:30px; padding:0 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); font:inherit; font-size:12px; }
 .publish-actions { display:flex; gap:8px; margin:0 0 16px; }
 @media (max-width:640px) { .export-layout, .new-score-grid { grid-template-columns:1fr; } }
+
+/* Browser host: in-page application menu and context menu (src/host/menu.js). */
+.web-menubar { display: flex; gap: 2px; padding: 2px 8px; background: #eef1f7; border-bottom: 1px solid #d8dde8; font-size: 13px; }
+.web-menubar-item { background: none; border: 0; padding: 4px 10px; border-radius: 4px; color: inherit; cursor: default; }
+.web-menubar-item:hover, .web-menubar-item[aria-expanded="true"] { background: #dde3ef; }
+.web-menu-list { position: fixed; z-index: 10000; min-width: 220px; padding: 4px 0; background: #fff; border: 1px solid #cfd5e2; border-radius: 6px; box-shadow: 0 8px 24px rgb(15 23 42 / 0.16); font-size: 13px; }
+.web-menu-item { display: flex; width: 100%; justify-content: space-between; gap: 24px; padding: 5px 14px; background: none; border: 0; text-align: left; color: inherit; cursor: default; }
+.web-menu-item:hover:not(:disabled), .web-menu-item:focus-visible { background: #2f6fed; color: #fff; }
+.web-menu-item:disabled { color: #9aa3b5; }
+.web-menu-item kbd { font: inherit; opacity: 0.7; }
+.web-menu-item.has-submenu::after { content: '›'; }
+.web-menu-separator { height: 1px; margin: 4px 0; background: #e3e7ef; }
+.web-menu-submenu-wrapper { position: relative; }
+.web-menu-submenu-wrapper > .web-submenu { display: none; position: absolute; left: 100%; top: -5px; }
+.web-menu-submenu-wrapper:hover > .web-submenu, .web-menu-submenu-wrapper:focus-within > .web-submenu { display: block; }
+@media print { .web-menubar, .web-menu-list { display: none !important; } }
