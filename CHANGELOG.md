@@ -2,8 +2,9 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
-## Unreleased (1.0.0)
+## 1.0.0 — 2026-12-12
 
+- Acorde Composer is published at https://kent-tokyo.github.io/acorde-composer/app/ and can be installed as an app (PWA). After the first visit it starts offline, and an installed app can open `.musicxml`, `.mxl`, `.mid` and `.abc` files from the OS.
 - **Breaking:** the desktop (Electron) app is discontinued. Acorde Composer now runs in the browser; v0.2.5 is the last desktop release and gets no further fixes.
 - The Composer engine runs as WebAssembly in a Web Worker and keeps the same JSON request protocol as the desktop engine.
 - Files open and save in place through the File System Access API in Chromium browsers; other browsers open through a file picker and save as a download. Recent files are kept in Chromium only.
@@ -11,6 +12,7 @@ This file records user-visible releases and the current development delta. Detai
 - SoundFonts are picked in the page each session and passed to the engine as bytes; the 64 MiB limit is unchanged.
 - **Breaking:** external AI/OMR provider executables and the native plugin host are removed, because a web page cannot start local programs. AI and OMR proposal review stays.
 - Removed macOS packaging, signing and notarization.
+- Known limit: browsers keep some shortcuts for themselves (for example Ctrl+N, Ctrl+W, Ctrl+T); use the File menu for those commands.
 
 ## 0.2.5 — 2026-11-28
 

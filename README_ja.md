@@ -2,11 +2,11 @@
 
 MusicXML、MIDI、ABCに対応する、ローカル処理中心の、ブラウザで動く楽譜編集アプリです。音楽処理には[`acorde`](https://github.com/kent-tokyo/acorde)だけを使い、WebAssemblyとしてWeb Worker内で動かします。楽譜データは外部に送信されません。
 
-[English](README.md) · [中文](README_zh.md) · [ブラウザ版Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
+[English](README.md) · [中文](README_zh.md) · **[Acorde Composerを開く](https://kent-tokyo.github.io/acorde-composer/app/)** · [ブラウザ版Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
 ## 試す・インストールする
 
-**デスクトップ版（Electron）は終了しました。** v1.0.0からはブラウザ版になります。v0.2.5が最後のデスクトップ版で、[GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases)に残しますが、今後の修正はありません。
+**デスクトップ版（Electron）は終了しました。** v1.0.0からはブラウザ版になります。https://kent-tokyo.github.io/acorde-composer/app/ で開けます（推奨はChrome・Edge。Firefox・Safariではダウンロードで保存）。アプリとしてインストールでき、一度開けばオフラインでも動きます。v0.2.5が最後のデスクトップ版で、[GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases)に残しますが、今後の修正はありません。
 
 [ブラウザ版Playground](https://kent-tokyo.github.io/acorde-composer/playground/)では編曲を短く試せます。同梱の旋律を選ぶかMusicXML・ABCを読み込み、ベースと和音、または別の旋律声部を加えて、原曲と編曲を聴き比べられます。結果はMusicXMLで書き出せます。
 

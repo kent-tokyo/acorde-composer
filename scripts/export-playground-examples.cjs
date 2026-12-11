@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
 const site = path.resolve(__dirname, '..', '_site');
 const output = path.resolve(process.argv[2] || '');
 if (!process.argv[2]) throw new Error('Pass an output directory for the exported examples.');
-if (!fs.existsSync(path.join(site, 'playground/index.html'))) throw new Error('Run npm run assemble:playground first.');
+if (!fs.existsSync(path.join(site, 'playground/index.html'))) throw new Error('Run npm run assemble:site first.');
 
 function wav(events) {
   const rate = 22050;

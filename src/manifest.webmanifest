@@ -1,0 +1,27 @@
+{
+  "name": "Acorde Composer",
+  "short_name": "Composer",
+  "description": "A local-first score editor for MusicXML, MIDI, and ABC that runs in your browser.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#5b4ee6",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "file_handlers": [
+    {
+      "action": "./index.html",
+      "accept": {
+        "application/vnd.recordare.musicxml+xml": [".musicxml"],
+        "application/xml": [".xml"],
+        "application/vnd.recordare.musicxml": [".mxl"],
+        "audio/midi": [".mid", ".midi"],
+        "text/vnd.abc": [".abc"]
+      }
+    }
+  ]
+}

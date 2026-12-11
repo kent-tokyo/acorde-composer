@@ -2,11 +2,11 @@
 
 一款以本地处理为主、在浏览器中运行、支持 MusicXML、MIDI 和 ABC 的乐谱编辑器。音乐处理只使用 [`acorde`](https://github.com/kent-tokyo/acorde)；它以 WebAssembly 形式在 Web Worker 中运行，乐谱数据不会离开本机。
 
-[English](README.md) · [日本語](README_ja.md) · [浏览器 Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
+[English](README.md) · [日本語](README_ja.md) · **[打开 Acorde Composer](https://kent-tokyo.github.io/acorde-composer/app/)** · [浏览器 Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
 ## 体验或安装
 
-**桌面版（Electron）已停止。** 自 v1.0.0 起，Acorde Composer 成为浏览器应用。v0.2.5 是最后一个桌面版，保留在 [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases)，但不再修复。
+**桌面版（Electron）已停止。** 自 v1.0.0 起，Acorde Composer 成为浏览器应用：在 https://kent-tokyo.github.io/acorde-composer/app/ 打开（推荐 Chrome 或 Edge；Firefox 和 Safari 通过下载保存）。可以作为应用安装，首次访问后可离线使用。v0.2.5 是最后一个桌面版，保留在 [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases)，但不再修复。
 
 [浏览器 Playground](https://kent-tokyo.github.io/acorde-composer/playground/)提供简短的编曲演示。可以选择内置旋律或导入 MusicXML、ABC，加入低音与和弦或另一条旋律声部，比较编曲前后的乐谱和声音，再导出 MusicXML。
 
