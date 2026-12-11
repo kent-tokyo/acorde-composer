@@ -3,7 +3,8 @@
 // `result` or rejects with `error`.
 const MAX_PENDING_ENGINE_REQUESTS = 64;
 
-export function createEngineClient({ workerUrl = new URL('./engine-worker.js', import.meta.url), WorkerImpl = globalThis.Worker } = {}) {
+export function createEngineClient({ workerUrl, WorkerImpl = globalThis.Worker } = {}) {
+  if (!workerUrl) throw new TypeError('engine worker URL is required');
   const worker = new WorkerImpl(workerUrl, { type: 'module' });
   const pending = new Map();
   let nextId = 1;

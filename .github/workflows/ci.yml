@@ -51,3 +51,7 @@ jobs:
         run: npm run build:engine-wasm
       - name: Engine WASM browser smoke test
         run: npm run test:engine-wasm
+      - name: Build browser host
+        run: npm run build:web
+      - name: Web app browser E2E
+        run: npm run test:web
