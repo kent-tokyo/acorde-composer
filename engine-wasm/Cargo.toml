@@ -1,0 +1,21 @@
+[package]
+name = "acorde-composer-engine-wasm"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Browser (WebAssembly) binding for the Acorde Composer engine session."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+acorde-composer-engine = { path = "../engine" }
+wasm-bindgen = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
