@@ -13,21 +13,9 @@ env:
   ACORDE_REF: v2.0.0
 
 jobs:
-  node-tests:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm test
-
   engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - name: Checkout Acorde
@@ -54,6 +42,10 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
+      # Some node tests drive the native engine via `cargo run`, so they run
+      # here next to the Acorde checkout and the warm cargo cache.
+      - name: Node tests
+        run: npm test
       - run: npx playwright install --with-deps chromium
       - name: Build engine WASM
         run: npm run build:engine-wasm
