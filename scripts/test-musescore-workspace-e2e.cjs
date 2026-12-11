@@ -1,23 +1,24 @@
+// Browser E2E for the MuseScore-style workspace. Serves src/ and drives the
+// web app in Chromium (fresh browser context = fresh profile).
+// Requires `npm run build:web -- --with-engine`.
 const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
-const os = require('node:os');
+const fs = require('node:fs');
 const path = require('node:path');
-const { _electron: electron } = require('playwright');
+const { chromium } = require('playwright');
+const { startStaticServer } = require('./lib/static-server.cjs');
 
 const root = path.resolve(__dirname, '..');
-const engineName = process.platform === 'win32' ? 'acorde-composer-engine.exe' : 'acorde-composer-engine';
-const enginePath = path.join(root, 'engine', 'target', 'debug', engineName);
+const srcDir = path.join(root, 'src');
 
 async function run() {
-  const userDataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'acorde-composer-workspace-'));
-  let application;
+  for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/dist/browser-host.js']) {
+    if (!fs.existsSync(path.join(srcDir, required))) throw new Error(`Missing ${required}. Run \`npm run build:web -- --with-engine\`.`);
+  }
+  const { server, url } = await startStaticServer(srcDir);
+  const browser = await chromium.launch();
   try {
-    await fs.access(enginePath);
-    application = await electron.launch({
-      args: [root, `--user-data-dir=${userDataDir}`],
-      env: { ...process.env, ACORDE_ENGINE_BIN: enginePath, ELECTRON_DISABLE_SECURITY_WARNINGS: 'true' },
-    });
-    const page = await application.firstWindow();
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${url}/index.html`);
     const rendererErrors = [];
     page.on('pageerror', (error) => rendererErrors.push(error.message));
     await page.waitForLoadState('domcontentloaded');
@@ -208,12 +209,8 @@ async function run() {
     assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest('.composer-mode-tabs, .musescore-score-actions, .musescore-playback, .editor-toolbar, .sidebar-tabs, #score, .transport'))));
     console.log('MuseScore workspace E2E passed: modes, panels, palettes, docked Mixer, workspace presets, status controls, score tabs, icon note-input toolbar, playback toolbar, file export/new-score dialogs, score-editing measure commands, and note entry.');
   } finally {
-    if (application) {
-      const closed = application.waitForEvent('close', { timeout: 5000 }).catch(() => {});
-      await application.evaluate(({ app }) => app.exit(0)).catch(() => application.close());
-      await closed;
-    }
-    await fs.rm(userDataDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    await browser.close();
+    server.close();
   }
 }
 

@@ -55,3 +55,5 @@ jobs:
         run: npm run build:web
       - name: Web app browser E2E
         run: npm run test:web
+      - name: Workspace browser E2E
+        run: npm run test:workspace

@@ -2,6 +2,16 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## Unreleased (1.0.0)
+
+- **Breaking:** the desktop (Electron) app is discontinued. Acorde Composer now runs in the browser; v0.2.5 is the last desktop release and gets no further fixes.
+- The Composer engine runs as WebAssembly in a Web Worker and keeps the same JSON request protocol as the desktop engine.
+- Files open and save in place through the File System Access API in Chromium browsers; other browsers open through a file picker and save as a download. Recent files are kept in Chromium only.
+- The application menu and score context menu are drawn in the page from the same menu definitions as before. Print to PDF uses the browser print dialog.
+- SoundFonts are picked in the page each session and passed to the engine as bytes; the 64 MiB limit is unchanged.
+- **Breaking:** external AI/OMR provider executables and the native plugin host are removed, because a web page cannot start local programs. AI and OMR proposal review stays.
+- Removed macOS packaging, signing and notarization.
+
 ## 0.2.5 — 2026-11-28
 
 - Updated all five Acorde engine crates from v1.2.17 to v2.0.0, and synchronized the engine label, SoundFont provider version, and dependency evidence.

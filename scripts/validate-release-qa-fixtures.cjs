@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { assessDistributionQa } = require('../electron/distribution-readiness.cjs');
+const { assessDistributionQa } = require('../lib/distribution-readiness.cjs');
 
 function option(args, name, fallback) {
   const index = args.indexOf(name);

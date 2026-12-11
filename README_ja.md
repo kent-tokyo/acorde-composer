@@ -1,14 +1,14 @@
 # Acorde Composer
 
-MusicXML、MIDI、ABCに対応する、ローカル処理中心の楽譜編集アプリです。音楽処理には[`acorde`](https://github.com/kent-tokyo/acorde)だけを使い、ElectronはUI、ファイル操作、外部プロバイダーとの境界を担当します。
+MusicXML、MIDI、ABCに対応する、ローカル処理中心の、ブラウザで動く楽譜編集アプリです。音楽処理には[`acorde`](https://github.com/kent-tokyo/acorde)だけを使い、WebAssemblyとしてWeb Worker内で動かします。楽譜データは外部に送信されません。
 
-[English](README.md) · [中文](README_zh.md) · [デスクトップ版](https://github.com/kent-tokyo/acorde-composer/releases) · [ブラウザ版Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
+[English](README.md) · [中文](README_zh.md) · [ブラウザ版Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
 ## 試す・インストールする
 
-最新の公開版は **v0.2.5**（`acorde` v2.0.0）です。64 MiBまでのSoundFontをディスクから直接読み込めます。v0.2.4でMuseScoreの操作に近づけた再生ツールバー、新規作成／エクスポート画面、小節操作、voice交換、音符入力ツールバー、Navigator、ショートカットはそのまま使えます。Apple Silicon向けmacOS DMGは実験版です。アプリ全体をad-hoc署名して厳密に検証していますが、Developer ID署名も公証もないため、Gatekeeperに止められる場合があります。[GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases)以外から取得しないでください。止められた場合は、FinderでアプリをControlクリックして**開く**を選びます。
+**デスクトップ版（Electron）は終了しました。** v1.0.0からはブラウザ版になります。v0.2.5が最後のデスクトップ版で、[GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases)に残しますが、今後の修正はありません。
 
-[ブラウザ版Playground](https://kent-tokyo.github.io/acorde-composer/playground/)では編曲を短く試せます。同梱の旋律を選ぶかMusicXML・ABCを読み込み、ベースと和音、または別の旋律声部を加えて、原曲と編曲を聴き比べられます。結果はMusicXMLで書き出せます。より広い楽譜編集にはデスクトップ版を使います。
+[ブラウザ版Playground](https://kent-tokyo.github.io/acorde-composer/playground/)では編曲を短く試せます。同梱の旋律を選ぶかMusicXML・ABCを読み込み、ベースと和音、または別の旋律声部を加えて、原曲と編曲を聴き比べられます。結果はMusicXMLで書き出せます。
 
 ## 主な機能
 
@@ -38,13 +38,14 @@ native VST、実運用OMR／AIプロバイダー、MuseSounds相当の同梱音�
 ```sh
 git clone --branch v2.0.0 --depth 1 https://github.com/kent-tokyo/acorde.git acorde
 npm ci
-npm run build:playground
+npm start            # エンジンのWASMとブラウザホストをビルドし、http://127.0.0.1:5173/ で配信
 npm test
 npm run check
+npm run test:engine-wasm
+npm run test:web
 npm run test:workspace
-npm run test:playground
 ```
 
-`npm run pack`はローカルpackageとartifact manifestを生成します。`npm run check:candidate:strict`はテストとAcorde provenanceを確認しますが、署名済みpackageや実機QAの代わりではありません。20件の手動release scenarioは別ゲートであり、`not-run`は合格ではありません。
+ビルドにはRust（`wasm32-unknown-unknown` target）と`wasm-pack`が必要です。`npm run check:candidate:strict`はテストとAcorde provenanceを確認します。20件の手動release scenarioは別ゲートであり、`not-run`は合格ではありません。
 
 [ドキュメント一覧](docs/README.md)、[QAガイド](qa/README.md)、[CHANGELOG](CHANGELOG.md)から詳細を確認できます。
