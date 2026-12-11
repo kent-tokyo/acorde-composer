@@ -9,3 +9,5 @@ ROADMAP.md
 ROADMAP.archive.md
 
 /acorde
+engine-wasm/target/
+src/engine/pkg/

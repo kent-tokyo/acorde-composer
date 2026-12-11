@@ -52,7 +52,7 @@ test('engine IPC rejects malformed output and isolates the broken child process'
 });
 
 test('engine exits cleanly when the parent closes its stdout pipe', () => {
-  assert.match(engineSource, /serde_json::to_writer\(&mut stdout, &response\)\.is_err\(\)/);
+  assert.match(engineSource, /stdout\.write_all\(response\.as_bytes\(\)\)\.is_err\(\)/);
   assert.match(engineSource, /stdout\.write_all\(b"\\n"\)\.is_err\(\)/);
   assert.match(engineSource, /stdout\.flush\(\)\.is_err\(\)/);
   assert.match(engineSource, /\{\s*break;\s*\}/);

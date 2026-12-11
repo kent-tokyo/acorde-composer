@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ACORDE_REF: v2.0.0
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout Acorde
+        uses: actions/checkout@v4
+        with:
+          repository: kent-tokyo/acorde
+          path: acorde
+          ref: ${{ env.ACORDE_REF }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            engine
+            engine-wasm
+      - name: Native engine tests
+        run: cargo test --manifest-path engine/Cargo.toml
+      - uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: v0.15.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Build engine WASM
+        run: npm run build:engine-wasm
+      - name: Engine WASM browser smoke test
+        run: npm run test:engine-wasm
