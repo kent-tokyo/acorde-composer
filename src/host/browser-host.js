@@ -110,6 +110,7 @@ function installBrowserHost() {
 
   window.acorde = {
     host: 'browser',
+    inspectEngine: () => call({ op: 'inspect_engine' }),
     clipboardRead: () => navigator.clipboard?.readText?.() ?? Promise.resolve(''),
     clipboardWrite: (text) => navigator.clipboard?.writeText?.(String(text ?? '')) ?? Promise.resolve(),
     onMenuCommand: (callback) => {
@@ -228,6 +229,23 @@ function installBrowserHost() {
   };
 
   document.documentElement.classList.add('acorde-browser-host');
+  // Offline support for the published site; skipped on local development servers.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register(new URL('../../sw.js', scriptUrl)).catch(() => {});
+  }
+  // Installed app: open a score the OS launched us with (manifest file_handlers).
+  if ('launchQueue' in window) {
+    window.launchQueue.setConsumer(async ({ files = [] } = {}) => {
+      const handle = files[0];
+      if (!handle) return;
+      try {
+        const result = await openScoreFile(await handle.getFile(), handle);
+        window.applyOpenedScoreResult?.(result);
+      } catch (error) {
+        console.error(`[acorde] could not open the launched file: ${error?.message || error}`);
+      }
+    });
+  }
   const mountMenuBar = () => { document.body.prepend(menuBar.element); void renderMenu(); };
   if (document.body) mountMenuBar(); else document.addEventListener('DOMContentLoaded', mountMenuBar, { once: true });
 }

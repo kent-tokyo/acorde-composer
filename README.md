@@ -2,11 +2,11 @@
 
 A local-first score editor for MusicXML, MIDI, and ABC that runs in the browser. [`acorde`](https://github.com/kent-tokyo/acorde) is the only music-processing library; it runs as WebAssembly in a Web Worker, and scores never leave your machine.
 
-[Japanese](README_ja.md) · [Chinese](README_zh.md) · [Browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
+[Japanese](README_ja.md) · [Chinese](README_zh.md) · **[Open Acorde Composer](https://kent-tokyo.github.io/acorde-composer/app/)** · [Browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
 ## Try or install
 
-**The desktop (Electron) app is discontinued.** Starting with v1.0.0, Acorde Composer is a browser app. v0.2.5 was the last desktop release; it stays on [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases) but gets no further fixes.
+**The desktop (Electron) app is discontinued.** Starting with v1.0.0, Acorde Composer is a browser app: open it at https://kent-tokyo.github.io/acorde-composer/app/ (Chrome or Edge recommended; Firefox and Safari save by download). It can be installed as an app and works offline after the first visit. v0.2.5 was the last desktop release; it stays on [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases) but gets no further fixes.
 
 The [browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/) is a short arrangement demo. Start with a bundled melody or import MusicXML or ABC, add bass and chords or another melodic voice, compare the original and arrangement, and export MusicXML.
 

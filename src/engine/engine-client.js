@@ -17,7 +17,7 @@ export function createEngineClient({ workerUrl, WorkerImpl = globalThis.Worker }
     pending.delete(id);
     ok ? item.resolve(result) : item.reject(new Error(error || 'acorde engine request failed'));
   });
-  worker.addEventListener('error', (event) => { failPending(`acorde engine worker failed: ${event?.message || 'unknown error'}`); });
+  worker.addEventListener('error', (event) => { failPending(`acorde engine stopped: ${event?.message || 'worker error'}`); });
   return {
     // `bytes` (Uint8Array) fills the request's binary `data` field without a JSON number array.
     request(request, bytes = null) {

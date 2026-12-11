@@ -1,0 +1,62 @@
+name: Publish web app to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout Acorde
+        uses: actions/checkout@v4
+        with:
+          repository: kent-tokyo/acorde
+          path: acorde
+          ref: v2.0.0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            engine-wasm
+      - uses: jetli/wasm-pack-action@v0.4.0
+        with:
+          version: v0.15.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - name: Build web app and assemble site
+        run: |
+          npm run build:web -- --with-engine
+          npm run assemble:site
+      - name: Browser E2E on the assembled site
+        run: |
+          npm run test:playground
+          node scripts/test-web-app.cjs --app-dir _site/app
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

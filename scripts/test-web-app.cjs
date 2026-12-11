@@ -9,7 +9,9 @@ const { chromium } = require('playwright');
 const { startStaticServer } = require('./lib/static-server.cjs');
 
 const root = path.resolve(__dirname, '..');
-const srcDir = path.join(root, 'src');
+// --app-dir serves another copy of the app (for example the assembled site's _site/app).
+const appDirArgument = process.argv.indexOf('--app-dir');
+const srcDir = appDirArgument >= 0 ? path.resolve(root, process.argv[appDirArgument + 1]) : path.join(root, 'src');
 const fixture = path.join(root, 'qa/fixtures/multivoice-ui.musicxml');
 
 for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/dist/browser-host.js']) {

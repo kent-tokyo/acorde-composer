@@ -17,7 +17,7 @@
       const frameQuery = new URLSearchParams({ lang });
       if (['four-four', 'waltz', 'swing', 'harmony'].includes(query.get('sample'))) frameQuery.set('sample', query.get('sample'));
       for (const name of ['preset', 'voice']) if (query.has(name)) frameQuery.set(name, query.get(name));
-      document.getElementById('playground-frame').src = `../src/playground/index.html?${frameQuery}`;
+      document.getElementById('playground-frame').src = `../app/playground/index.html?${frameQuery}`;
     </script>
   </body>
 </html>

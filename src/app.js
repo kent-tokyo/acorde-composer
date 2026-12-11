@@ -791,8 +791,8 @@ updateZoom();
 const savedDraft = storedValue(AUTOSAVE_KEY);
 if (savedDraft) { $('recovery').classList.remove('hidden'); $('first-use-guide').classList.add('hidden'); }
 function revealQuickStartAfterRecovery() { if (storedValue('acorde-composer.quick-start-dismissed') !== '1') $('first-use-guide')?.classList.remove('hidden'); }
-function userFacingError(error) { const message = String(error?.message || error || 'Unknown error'); if (message.includes('acorde engine stopped')) { updateEngineIndicator('unavailable'); return 'acorde engineを起動できませんでした。アプリを再起動してもう一度お試しください。'; } return message; }
-function updateEngineIndicator(state) { const badge = document.querySelector('.engine-badge'); if (!badge) return; const label = badge.querySelector('small'); const pulse = badge.querySelector('.pulse'); const labels = { checking: 'Checking… · v2.0.0', ready: 'Ready · v2.0.0', unavailable: 'Unavailable · restart app' }; badge.setAttribute('role', 'status'); badge.setAttribute('aria-label', 'acorde engine status'); badge.setAttribute('aria-live', 'polite'); if (label) label.textContent = labels[state] || labels.checking; badge.dataset.state = state; pulse?.classList.toggle('error', state === 'unavailable'); }
+function userFacingError(error) { const message = String(error?.message || error || 'Unknown error'); if (message.includes('acorde engine stopped')) { updateEngineIndicator('unavailable'); return 'acorde engineを起動できませんでした。ページを再読み込みしてもう一度お試しください。'; } return message; }
+function updateEngineIndicator(state) { const badge = document.querySelector('.engine-badge'); if (!badge) return; const label = badge.querySelector('small'); const pulse = badge.querySelector('.pulse'); const labels = { checking: 'Checking… · v2.0.0', ready: 'Ready · v2.0.0', unavailable: 'Unavailable · reload page' }; badge.setAttribute('role', 'status'); badge.setAttribute('aria-label', 'acorde engine status'); badge.setAttribute('aria-live', 'polite'); if (label) label.textContent = labels[state] || labels.checking; badge.dataset.state = state; pulse?.classList.toggle('error', state === 'unavailable'); }
 function pitchFromMidi(midi) {
   const names = [['C', 0], ['C', 1], ['D', 0], ['D', 1], ['E', 0], ['F', 0], ['F', 1], ['G', 0], ['G', 1], ['A', 0], ['A', 1], ['B', 0]];
   const [step, alter] = names[Math.max(0, Math.min(127, midi)) % 12];
@@ -1442,7 +1442,7 @@ installAdaptiveViewportRendering();
 function installQuickStartGuide() { const guide = $('first-use-guide'); const dismiss = $('dismiss-guide'); if (!guide || !dismiss) return; if (storedValue('acorde-composer.quick-start-dismissed') === '1') guide.classList.add('hidden'); dismiss.addEventListener('click', () => { guide.classList.add('hidden'); storeValue('acorde-composer.quick-start-dismissed', '1'); }); }
 installQuickStartGuide();
 function updateSoundfontIndicator(label) { let indicator = $('soundfont-indicator'); if (!indicator) { indicator = document.createElement('span'); indicator.id = 'soundfont-indicator'; indicator.className = 'soundfont-indicator'; indicator.setAttribute('role', 'status'); indicator.setAttribute('aria-live', 'polite'); document.querySelector('.transport')?.append(indicator); } indicator.textContent = `SoundFont: ${label}`; indicator.setAttribute('aria-label', `SoundFont status: ${label}`); indicator.className = `soundfont-indicator ${label.startsWith('active') ? 'active' : 'fallback'}`; }
-updateSoundfontIndicator(mixerState.soundfont.path ? 'configured' : 'fallback'); updateEngineIndicator('checking');
+updateSoundfontIndicator(mixerState.soundfont.path ? 'configured' : 'fallback'); updateEngineIndicator('checking'); window.acorde.inspectEngine?.().then(() => updateEngineIndicator('ready'), () => updateEngineIndicator('unavailable'));
 function installUiSemantics() {
   document.querySelector('.editor-toolbar')?.setAttribute('role', 'toolbar');
   document.querySelector('.editor-toolbar')?.setAttribute('aria-label', 'Editing tools');
