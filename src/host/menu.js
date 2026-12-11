@@ -1,7 +1,7 @@
 // In-page menus for the browser host. They render the same menu templates the
 // desktop host passes to Electron's Menu, so labels, order, enablement and
-// accelerators stay in one place (electron/application-menu.cjs,
-// electron/score-context-menu.cjs). Keyboard shortcuts are already handled by
+// accelerators stay in one place (lib/application-menu.cjs,
+// lib/score-context-menu.cjs). Keyboard shortcuts are already handled by
 // the renderer (command-registry), so accelerators are shown, not bound.
 
 const SKIPPED_ROLES = new Set(['about', 'services', 'hide', 'hideOthers', 'unhide', 'quit']);

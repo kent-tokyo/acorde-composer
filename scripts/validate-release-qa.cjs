@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { migrateReleaseQaReport, validateReleaseQaReportSchema } = require('../electron/release-qa.cjs');
+const { migrateReleaseQaReport, validateReleaseQaReportSchema } = require('../lib/release-qa.cjs');
 
 const CLI_SCHEMA_VERSION = 1;
 function option(args, name) { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : null; }

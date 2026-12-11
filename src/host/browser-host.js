@@ -1,29 +1,28 @@
 // Browser host for Acorde Composer.
 //
 // Provides `window.acorde` with the same functions the Electron preload exposes
-// (electron/preload.cjs), backed by the WASM engine in a Web Worker and browser
+// (formerly electron/preload.cjs), backed by the WASM engine in a Web Worker and browser
 // file APIs. Bundled to a classic script (scripts/build-web.cjs) so it is ready
-// before src/app.js runs. When the desktop preload already defined
-// `window.acorde`, this host stays out of the way.
+// before src/app.js runs.
 
 import { createEngineClient } from '../engine/engine-client.js';
 import { clearRecentFiles, fileFromHandle, pickFile, readRecentFiles, rememberRecentFile, saveFile } from './file-access.js';
 import { createMenuBar, showContextMenu } from './menu.js';
 
-const { assertScoreSize, assertEngineRequestSize } = require('../../electron/limits.cjs');
-const { inspectSoundfontAsset } = require('../../electron/soundfont-asset.cjs');
-const { buildNewScoreXml } = require('../../electron/templates.cjs');
-const { addComposerImportWarnings } = require('../../electron/import-diagnostics.cjs');
-const { assertCommand, normalizeCommandForEngine } = require('../../electron/command-schema.cjs');
-const { assessOmrProposal, createOmrReviewQueue, findOmrItemAtPoint, normalizeOmrRunResult, runExternalOmrProvider, transitionOmrItem } = require('../../electron/omr-boundary.cjs');
-const { buildAiRequest, createAiRateLimiter, normalizeAiResponse, runExternalAiProvider } = require('../../electron/ai-provider-boundary.cjs');
-const { assessProviderConfig, normalizeProviderConfig } = require('../../electron/provider-config.cjs');
-const { normalizeDecodedSample } = require('../../electron/sample-contract.cjs');
-const { attachResolvedLayers, attachResolvedSample, attachResolvedSnapshot } = require('../../electron/soundfont-playback.cjs');
-const { inspectOmrInputWithHeader } = require('../../electron/omr-input.cjs');
-const { serializeSupportBundle } = require('../../electron/support-bundle.cjs');
-const { buildApplicationMenuTemplate, normalizeMenuLanguage } = require('../../electron/application-menu.cjs');
-const { buildScoreContextMenuTemplate } = require('../../electron/score-context-menu.cjs');
+const { assertScoreSize, assertEngineRequestSize } = require('../../lib/limits.cjs');
+const { inspectSoundfontAsset } = require('../../lib/soundfont-asset.cjs');
+const { buildNewScoreXml } = require('../../lib/templates.cjs');
+const { addComposerImportWarnings } = require('../../lib/import-diagnostics.cjs');
+const { assertCommand, normalizeCommandForEngine } = require('../../lib/command-schema.cjs');
+const { assessOmrProposal, createOmrReviewQueue, findOmrItemAtPoint, normalizeOmrRunResult, transitionOmrItem } = require('../../lib/omr-boundary.cjs');
+const { buildAiRequest, normalizeAiResponse } = require('../../lib/ai-provider-boundary.cjs');
+const { assessProviderConfig, normalizeProviderConfig } = require('../../lib/provider-config.cjs');
+const { normalizeDecodedSample } = require('../../lib/sample-contract.cjs');
+const { attachResolvedLayers, attachResolvedSample, attachResolvedSnapshot } = require('../../lib/soundfont-playback.cjs');
+const { inspectOmrInputWithHeader } = require('../../lib/omr-input.cjs');
+const { serializeSupportBundle } = require('../../lib/support-bundle.cjs');
+const { buildApplicationMenuTemplate, normalizeMenuLanguage } = require('../../lib/application-menu.cjs');
+const { buildScoreContextMenuTemplate } = require('../../lib/score-context-menu.cjs');
 const { normalizeShortcutOverrides } = require('../command-registry.js');
 
 const SCORE_FILTERS = [{ name: 'Music score', extensions: ['musicxml', 'xml', 'mxl', 'mid', 'midi', 'abc'] }];
@@ -39,7 +38,6 @@ function installBrowserHost() {
   const platform = isMac ? 'darwin' : 'linux';
   const scriptUrl = document.currentScript?.src || document.baseURI;
   const engine = createEngineClient({ workerUrl: new URL('../../engine/engine-worker.js', scriptUrl) });
-  const aiRateLimiter = createAiRateLimiter();
   const encoder = new TextEncoder();
   const call = (request, bytes = null) => {
     if (!bytes) assertEngineRequestSize(encoder.encode(JSON.stringify(request)).byteLength);
@@ -220,13 +218,11 @@ function installBrowserHost() {
     attachResolvedLayers: async ({ events, zones, samplesById, bank, program } = {}) => attachResolvedLayers(events, zones, samplesById, { bank, program }),
     assessOmrProposal: async (proposal) => assessOmrProposal(proposal),
     normalizeOmrRunResult: async (result) => normalizeOmrRunResult(result),
-    runExternalOmrProvider: async (payload = {}) => runExternalOmrProvider(payload),
     listOmrReviewItems: async (proposal, status = null) => { const queue = createOmrReviewQueue(proposal); return { usable: queue.usable, diagnostics: queue.diagnostics, items: queue.list(status) }; },
     transitionOmrItem: async (item, action, correction = null) => transitionOmrItem(item, action, correction),
     findOmrItemAtPoint: async (proposal, x, y) => findOmrItemAtPoint(proposal, x, y),
     buildAiRequest: async (payload) => buildAiRequest(payload),
     normalizeAiResponse: async (response, expectedContextFingerprint = null) => normalizeAiResponse(response, { expectedContextFingerprint }),
-    runExternalAiProvider: async (payload = {}) => runExternalAiProvider({ ...payload, limiter: aiRateLimiter }),
     normalizeProviderConfig: async (config, kind) => normalizeProviderConfig(config, kind),
     assessProviderConfig: async (config, kind) => assessProviderConfig(config, kind),
   };
@@ -236,4 +232,4 @@ function installBrowserHost() {
   if (document.body) mountMenuBar(); else document.addEventListener('DOMContentLoaded', mountMenuBar, { once: true });
 }
 
-if (!window.acorde) installBrowserHost();
+installBrowserHost();

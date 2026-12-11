@@ -4,39 +4,21 @@
 // in-page menu. Requires `npm run build:web -- --with-engine` (or build:engine-wasm + build:web).
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const http = require('node:http');
 const path = require('node:path');
 const { chromium } = require('playwright');
+const { startStaticServer } = require('./lib/static-server.cjs');
 
 const root = path.resolve(__dirname, '..');
 const srcDir = path.join(root, 'src');
 const fixture = path.join(root, 'qa/fixtures/multivoice-ui.musicxml');
-const MIME_TYPES = new Map([
-  ['.css', 'text/css; charset=utf-8'],
-  ['.html', 'text/html; charset=utf-8'],
-  ['.js', 'application/javascript; charset=utf-8'],
-  ['.json', 'application/json'],
-  ['.svg', 'image/svg+xml'],
-  ['.wasm', 'application/wasm'],
-]);
 
 for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/dist/browser-host.js']) {
   if (!fs.existsSync(path.join(srcDir, required))) throw new Error(`Missing ${required}. Run \`npm run build:web -- --with-engine\`.`);
 }
 
-const server = http.createServer((request, response) => {
-  const pathname = decodeURIComponent(new URL(request.url || '/', 'http://localhost').pathname);
-  const target = path.resolve(srcDir, path.posix.normalize(pathname === '/' ? '/index.html' : pathname).replace(/^\/+/, ''));
-  if (!target.startsWith(`${srcDir}${path.sep}`) || !fs.existsSync(target) || !fs.statSync(target).isFile()) {
-    response.writeHead(404); response.end(); return;
-  }
-  response.writeHead(200, { 'cache-control': 'no-store', 'content-type': MIME_TYPES.get(path.extname(target)) || 'application/octet-stream' });
-  fs.createReadStream(target).pipe(response);
-});
 
 (async () => {
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  const { server, url: base } = await startStaticServer(srcDir);
   const browser = await chromium.launch();
   const errors = [];
   try {

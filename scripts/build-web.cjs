@@ -18,7 +18,6 @@ const browserShims = {
   setup(build) {
     build.onResolve({ filter: /^node:path$/ }, () => ({ path: path.join(shims, 'path.js') }));
     build.onResolve({ filter: /^node:crypto$/ }, () => ({ path: path.join(shims, 'crypto.js') }));
-    build.onResolve({ filter: /provider-runtime\.cjs$/ }, () => ({ path: path.join(shims, 'provider-runtime.js') }));
     build.onResolve({ filter: /^(node:|electron$)/ }, (args) => ({ errors: [{ text: `${args.path} is not available in the browser host (imported by ${args.importer})` }] }));
   },
 };

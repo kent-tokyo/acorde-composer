@@ -1,14 +1,14 @@
 # Acorde Composer
 
-一款以本地处理为主、支持 MusicXML、MIDI 和 ABC 的乐谱编辑器。音乐处理只使用 [`acorde`](https://github.com/kent-tokyo/acorde)；Electron 负责桌面 UI、文件操作和外部 provider 边界。
+一款以本地处理为主、在浏览器中运行、支持 MusicXML、MIDI 和 ABC 的乐谱编辑器。音乐处理只使用 [`acorde`](https://github.com/kent-tokyo/acorde)；它以 WebAssembly 形式在 Web Worker 中运行，乐谱数据不会离开本机。
 
-[English](README.md) · [日本語](README_ja.md) · [桌面版下载](https://github.com/kent-tokyo/acorde-composer/releases) · [浏览器 Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
+[English](README.md) · [日本語](README_ja.md) · [浏览器 Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
 ## 体验或安装
 
-最新公开版是 **v0.2.5**（`acorde` v2.0.0）。可直接从磁盘加载最大 64 MiB 的 SoundFont；v0.2.4 中接近 MuseScore 的播放工具栏、新建／导出窗口、小节操作、voice 交换、音符输入工具栏、Navigator 和快捷键保持不变。Apple Silicon macOS DMG 是实验性版本：完整应用 bundle 已进行 ad-hoc 签名并通过严格验证，但没有 Developer ID 签名或公证，因此仍可能被 Gatekeeper 拦截。请只从 [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases)下载；如被拦截，请在 Finder 中按住 Control 点按应用并选择“打开”。
+**桌面版（Electron）已停止。** 自 v1.0.0 起，Acorde Composer 成为浏览器应用。v0.2.5 是最后一个桌面版，保留在 [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases)，但不再修复。
 
-[浏览器 Playground](https://kent-tokyo.github.io/acorde-composer/playground/)提供简短的编曲演示。可以选择内置旋律或导入 MusicXML、ABC，加入低音与和弦或另一条旋律声部，比较编曲前后的乐谱和声音，再导出 MusicXML。更完整的乐谱编辑流程请使用桌面版。
+[浏览器 Playground](https://kent-tokyo.github.io/acorde-composer/playground/)提供简短的编曲演示。可以选择内置旋律或导入 MusicXML、ABC，加入低音与和弦或另一条旋律声部，比较编曲前后的乐谱和声音，再导出 MusicXML。
 
 ## 主要功能
 
@@ -38,13 +38,14 @@ native VST、生产级 OMR／AI provider、MuseSounds 类内置音源、受信�
 ```sh
 git clone --branch v2.0.0 --depth 1 https://github.com/kent-tokyo/acorde.git acorde
 npm ci
-npm run build:playground
+npm start            # 构建引擎 WASM 和浏览器宿主，并在 http://127.0.0.1:5173/ 提供服务
 npm test
 npm run check
+npm run test:engine-wasm
+npm run test:web
 npm run test:workspace
-npm run test:playground
 ```
 
-`npm run pack`生成本地 package 和 artifact manifest。`npm run check:candidate:strict`检查测试和 Acorde provenance，但不能替代已签名 package 或真机 QA。20 项手动 release scenario 属于独立门槛；`not-run`不等于通过。
+构建需要 Rust（`wasm32-unknown-unknown` target）和 `wasm-pack`。`npm run check:candidate:strict`检查测试和 Acorde provenance。
 
 更多信息请从[文档索引](docs/README.md)、[QA指南](qa/README.md)和[CHANGELOG](CHANGELOG.md)开始。

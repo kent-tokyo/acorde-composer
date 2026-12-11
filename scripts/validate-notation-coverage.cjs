@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { validateNotationCoverageMatrix } = require('../electron/notation-coverage.cjs');
+const { validateNotationCoverageMatrix } = require('../lib/notation-coverage.cjs');
 
 function option(args, name, fallback) {
   const index = args.indexOf(name);

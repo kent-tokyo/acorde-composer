@@ -1,14 +1,14 @@
 # Acorde Composer
 
-A local-first desktop score editor for MusicXML, MIDI, and ABC. [`acorde`](https://github.com/kent-tokyo/acorde) is the only music-processing library; Electron handles the desktop UI, files, and external-provider boundaries.
+A local-first score editor for MusicXML, MIDI, and ABC that runs in the browser. [`acorde`](https://github.com/kent-tokyo/acorde) is the only music-processing library; it runs as WebAssembly in a Web Worker, and scores never leave your machine.
 
-[Japanese](README_ja.md) · [Chinese](README_zh.md) · [Desktop downloads](https://github.com/kent-tokyo/acorde-composer/releases) · [Browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
+[Japanese](README_ja.md) · [Chinese](README_zh.md) · [Browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
 ## Try or install
 
-The latest desktop release is **v0.2.5**, built with `acorde` v2.0.0. It loads SoundFonts up to 64 MiB directly from disk, and keeps the MuseScore-style playback toolbar, New score and Export dialogs, measure tools, voice exchange, note-input toolbar, Navigator behavior, and shortcuts from v0.2.4. The Apple-silicon macOS DMG is experimental: its complete app bundle is ad-hoc-signed and strictly verified, but it is not Developer ID-signed or notarized. Download it only from [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases); if Gatekeeper blocks it, Control-click the app in Finder and choose **Open**.
+**The desktop (Electron) app is discontinued.** Starting with v1.0.0, Acorde Composer is a browser app. v0.2.5 was the last desktop release; it stays on [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases) but gets no further fixes.
 
-The [browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/) is a short arrangement demo. Start with a bundled melody or import MusicXML or ABC, add bass and chords or another melodic voice, compare the original and arrangement, and export MusicXML. The desktop app provides the broader score-editing workflow.
+The [browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/) is a short arrangement demo. Start with a bundled melody or import MusicXML or ABC, add bass and chords or another melodic voice, compare the original and arrangement, and export MusicXML.
 
 ## Capabilities
 
@@ -38,13 +38,14 @@ Keep the original unchanged. See [Choosing and migrating](docs/choosing-and-migr
 ```sh
 git clone --branch v2.0.0 --depth 1 https://github.com/kent-tokyo/acorde.git acorde
 npm ci
-npm run build:playground
+npm start            # builds the engine WASM and the browser host, then serves http://127.0.0.1:5173/
 npm test
 npm run check
+npm run test:engine-wasm
+npm run test:web
 npm run test:workspace
-npm run test:playground
 ```
 
-`npm run pack` builds the local package and artifact manifest. `npm run check:candidate:strict` checks tests plus Acorde provenance, but it does not replace signed-package or real-machine QA. The 20 manual release scenarios remain separate; `not-run` is never a pass.
+Building needs Rust with the `wasm32-unknown-unknown` target and `wasm-pack`. `npm run check:candidate:strict` checks tests plus Acorde provenance. The 20 manual release scenarios remain separate; `not-run` is never a pass.
 
 Start with the [documentation index](docs/README.md), [QA guide](qa/README.md), and [CHANGELOG](CHANGELOG.md).

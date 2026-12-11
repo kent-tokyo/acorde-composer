@@ -1,8 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
-const { createDistributionQaMatrix } = require('../electron/distribution-readiness.cjs');
-const { createReleaseQaReport, validateReleaseQaReportSchema, verifyReleaseQaReport } = require('../electron/release-qa.cjs');
+const { createDistributionQaMatrix } = require('../lib/distribution-readiness.cjs');
+const { createReleaseQaReport, validateReleaseQaReportSchema, verifyReleaseQaReport } = require('../lib/release-qa.cjs');
 const { validateCandidateGateReport } = require('./check-release-candidate.cjs');
 const RELEASE_QA_CLI_SCHEMA_VERSION = 1;
 

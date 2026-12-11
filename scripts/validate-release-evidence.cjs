@@ -3,8 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 const { validateCandidateGateReport } = require('./check-release-candidate.cjs');
-const { verifyArtifactManifest } = require('../electron/distribution-readiness.cjs');
-const { validateReleaseQaReportSchema, verifyReleaseQaReport } = require('../electron/release-qa.cjs');
+const { verifyArtifactManifest } = require('../lib/distribution-readiness.cjs');
+const { validateReleaseQaReportSchema, verifyReleaseQaReport } = require('../lib/release-qa.cjs');
 
 const RELEASE_EVIDENCE_SCHEMA_VERSION = 1;
 function digest(value) { return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex'); }
