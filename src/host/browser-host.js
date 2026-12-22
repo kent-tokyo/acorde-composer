@@ -8,11 +8,13 @@
 import { createEngineClient } from '../engine/engine-client.js';
 import { registerAppUpdates } from './app-updates.js';
 import { clearRecentFiles, fileFromHandle, pickFile, readRecentFiles, rememberRecentFile, saveFile } from './file-access.js';
+import { musicXmlFromMxl } from './mxl.js';
 import { createMenuBar, showContextMenu } from './menu.js';
 
 const { assertScoreSize, assertEngineRequestSize } = require('../../lib/limits.cjs');
 const { inspectSoundfontAsset } = require('../../lib/soundfont-asset.cjs');
 const { buildNewScoreXml } = require('../../lib/templates.cjs');
+const { notationLosses } = require('../../lib/fidelity.cjs');
 const { addComposerImportWarnings } = require('../../lib/import-diagnostics.cjs');
 const { assertCommand, normalizeCommandForEngine } = require('../../lib/command-schema.cjs');
 const { assessOmrProposal, createOmrReviewQueue, findOmrItemAtPoint, normalizeOmrRunResult, transitionOmrItem } = require('../../lib/omr-boundary.cjs');
@@ -106,10 +108,21 @@ function installBrowserHost() {
     await call({ op: 'load_score', score });
     const svg = await call({ op: 'render_current', width: 900 });
     const isMusicXml = !binary && extension !== '.abc';
+    // What writing the freshly opened score back would drop; editing is not involved.
+    let losses = [];
+    if (isMusicXml || extension === '.mxl') {
+      try {
+        const source = isMusicXml ? content : await musicXmlFromMxl(bytes);
+        losses = notationLosses(source, await call({ op: 'serialize_musicxml', score }));
+        report = { ...report, diagnostics: [...losses, ...(report.diagnostics || [])] };
+      } catch (error) {
+        console.warn(`[acorde] could not compare the saved form: ${error?.message || error}`);
+      }
+    }
     documentHandle = isMusicXml ? handle : null;
     documentModified = documentHandle ? file.lastModified : null;
     if (handle) { await rememberRecentFile(handle); void renderMenu(); }
-    return { filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report, svg };
+    return { filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report, svg, losses };
   }
 
   function pickedFile(token) {
