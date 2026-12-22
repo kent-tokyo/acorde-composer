@@ -53,6 +53,7 @@ jobs:
         run: |
           npm run test:playground
           node scripts/test-web-app.cjs --app-dir _site/app
+          node scripts/test-offline.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

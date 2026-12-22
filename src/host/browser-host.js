@@ -6,6 +6,7 @@
 // before src/app.js runs.
 
 import { createEngineClient } from '../engine/engine-client.js';
+import { registerAppUpdates } from './app-updates.js';
 import { clearRecentFiles, fileFromHandle, pickFile, readRecentFiles, rememberRecentFile, saveFile } from './file-access.js';
 import { createMenuBar, showContextMenu } from './menu.js';
 
@@ -51,6 +52,10 @@ function installBrowserHost() {
   const rememberPicked = (file) => { const token = `browser-file:${nextPickedFile++}/${file.name}`; pickedFiles.set(token, file); return token; };
 
   let documentHandle = null;
+  // lastModified of the open file as this page last read or wrote it, to notice
+  // changes made by another program before overwriting them.
+  let documentModified = null;
+  const modifiedAt = async (handle) => { try { return (await handle.getFile()).lastModified; } catch { return null; } };
   let menuLanguage = 'en';
   let menuState = DEFAULT_MENU_STATE;
   const menuListeners = new Set();
@@ -92,6 +97,7 @@ function installBrowserHost() {
     const svg = await call({ op: 'render_current', width: 900 });
     const isMusicXml = !binary && extension !== '.abc';
     documentHandle = isMusicXml ? handle : null;
+    documentModified = documentHandle ? file.lastModified : null;
     if (handle) { await rememberRecentFile(handle); void renderMenu(); }
     return { filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report, svg };
   }
@@ -170,9 +176,13 @@ function installBrowserHost() {
       if (typeof content !== 'string') throw new TypeError('MusicXML document content is required');
       // "Save a copy" always asks for a target and never retargets the open document.
       const handle = saveAs || copy ? null : documentHandle;
+      if (handle && documentModified !== null) {
+        const current = await modifiedAt(handle);
+        if (current !== null && current !== documentModified && !window.confirm(`${handle.name} was changed outside Composer. Overwrite it?`)) return null;
+      }
       const saved = await saveFile({ suggestedName: suggestedName || 'score.musicxml', data: content, mime: MUSICXML_FILTERS[0].mime, filters: MUSICXML_FILTERS, handle });
       if (!saved) return null;
-      if (!copy && saved.handle) { documentHandle = saved.handle; await rememberRecentFile(saved.handle); void renderMenu(); }
+      if (!copy && saved.handle) { documentHandle = saved.handle; await rememberRecentFile(saved.handle); documentModified = await modifiedAt(saved.handle); void renderMenu(); }
       return saved.name;
     },
     saveScore: async ({ suggestedName, content }) => (await saveFile({ suggestedName: suggestedName || 'score.musicxml', data: content, mime: MUSICXML_FILTERS[0].mime, filters: MUSICXML_FILTERS }))?.name ?? null,
@@ -231,7 +241,7 @@ function installBrowserHost() {
   document.documentElement.classList.add('acorde-browser-host');
   // Offline support for the published site; skipped on local development servers.
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    navigator.serviceWorker.register(new URL('../../sw.js', scriptUrl)).catch(() => {});
+    void registerAppUpdates(new URL('../../sw.js', scriptUrl));
   }
   // Installed app: open a score the OS launched us with (manifest file_handlers).
   if ('launchQueue' in window) {

@@ -2,6 +2,12 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.2.0 — 2026-12-22
+
+- Drafts are autosaved to IndexedDB with up to 10 generations per tab, so a crashed or closed tab can be restored, including older versions. A failed autosave is shown in the save status.
+- The whole app is cached at install time and works offline after the first visit. A new version is announced and applied only when you choose.
+- Saving over a file that another program changed asks first.
+
 ## 1.1.0 — 2026-12-22
 
 - Updated Acorde from v2.0.0 to v3.3.1 (engine, browser engine WASM and the Playground WASM). Scores of 10,000 measures now render and export in the engine.

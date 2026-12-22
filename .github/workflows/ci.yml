@@ -57,3 +57,5 @@ jobs:
         run: npm run test:web
       - name: Workspace browser E2E
         run: npm run test:workspace
+      - name: Offline and update E2E on the assembled site
+        run: npm run test:offline
