@@ -13,6 +13,31 @@ export class AnalysisCache {
         wasm.__wbg_analysiscache_free(ptr, 0);
     }
     /**
+     * Analyze one score JSON string, reusing a matching cached result.
+     * @param {string} score_json
+     * @returns {string}
+     */
+    analyze(score_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.analysiscache_analyze(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * Reclaim a previous score snapshot and analyze its replacement.
      * @param {string} previous_json
      * @param {string} current_json
@@ -141,31 +166,6 @@ export class AnalysisCache {
             const ptr0 = passStringToWasm0(scores_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
             const len0 = WASM_VECTOR_LEN;
             const ret = wasm.analysiscache_analyze_batch(this.__wbg_ptr, ptr0, len0);
-            var ptr2 = ret[0];
-            var len2 = ret[1];
-            if (ret[3]) {
-                ptr2 = 0; len2 = 0;
-                throw takeFromExternrefTable0(ret[2]);
-            }
-            deferred3_0 = ptr2;
-            deferred3_1 = len2;
-            return getStringFromWasm0(ptr2, len2);
-        } finally {
-            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
-        }
-    }
-    /**
-     * Analyze one score JSON string, reusing a matching cached result.
-     * @param {string} score_json
-     * @returns {string}
-     */
-    analyze(score_json) {
-        let deferred3_0;
-        let deferred3_1;
-        try {
-            const ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.analysiscache_analyze(this.__wbg_ptr, ptr0, len0);
             var ptr2 = ret[0];
             var len2 = ret[1];
             if (ret[3]) {
@@ -372,6 +372,31 @@ export class ScoreEngine {
         return ret[0] >>> 0;
     }
     /**
+     * Apply a command (JSON string). Returns a [`ChangeHint`] JSON string on success.
+     * @param {string} cmd_json
+     * @returns {string}
+     */
+    apply(cmd_json) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(cmd_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.scoreengine_apply(this.__wbg_ptr, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
+    }
+    /**
      * Apply multiple commands as a single undoable batch. Returns a [`ChangeHint`] JSON string.
      * @param {string} cmds_json
      * @returns {string}
@@ -431,31 +456,6 @@ export class ScoreEngine {
             return getStringFromWasm0(ptr3, len3);
         } finally {
             wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
-        }
-    }
-    /**
-     * Apply a command (JSON string). Returns a [`ChangeHint`] JSON string on success.
-     * @param {string} cmd_json
-     * @returns {string}
-     */
-    apply(cmd_json) {
-        let deferred3_0;
-        let deferred3_1;
-        try {
-            const ptr0 = passStringToWasm0(cmd_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-            const len0 = WASM_VECTOR_LEN;
-            const ret = wasm.scoreengine_apply(this.__wbg_ptr, ptr0, len0);
-            var ptr2 = ret[0];
-            var len2 = ret[1];
-            if (ret[3]) {
-                ptr2 = 0; len2 = 0;
-                throw takeFromExternrefTable0(ret[2]);
-            }
-            deferred3_0 = ptr2;
-            deferred3_1 = len2;
-            return getStringFromWasm0(ptr2, len2);
-        } finally {
-            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
         }
     }
     /**
@@ -1450,6 +1450,133 @@ export class ScoreEngine {
 if (Symbol.dispose) ScoreEngine.prototype[Symbol.dispose] = ScoreEngine.prototype.free;
 
 /**
+ * A built-in SF2 synthesizer that plays a score in the browser.
+ *
+ * It renders the same schedule as `acorde audio-render --full-sf2`: dynamics, articulations,
+ * pedal, tempo changes, played-out ornaments, and bends, slides, glissandi and vibrato as pitch
+ * motion. Call [`ScoreSynth::render`] from an audio callback (the npm package's
+ * `acorde-wasm/player` does this with Web Audio) and [`ScoreSynth::seek_secs`] to jump.
+ */
+export class ScoreSynth {
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        ScoreSynthFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_scoresynth_free(ptr, 0);
+    }
+    /**
+     * Total length in seconds, including a one-second release tail.
+     * @returns {number}
+     */
+    duration_secs() {
+        const ret = wasm.scoresynth_duration_secs(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Prepare a score for playback with an SF2 SoundFont (`Uint8Array`).
+     *
+     * `options_json` is partial `PlaybackOptions` JSON (`""` for defaults; ornaments are played
+     * out in the key unless `realization_profile` says otherwise). `sample_rate` must be the
+     * audio context's rate, 16,000–192,000 Hz.
+     * @param {string} score_json
+     * @param {string} options_json
+     * @param {Uint8Array | number[]} soundfont
+     * @param {number} sample_rate
+     */
+    constructor(score_json, options_json, soundfont, sample_rate) {
+        const val4 = +sample_rate;
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passArray8ToWasm0(soundfont, wasm.__wbindgen_malloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.scoresynth_new(ptr0, len0, ptr1, len1, ptr2, len2, val4);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        ScoreSynthFinalization.register(this, this.__wbg_ptr, this);
+        return this;
+    }
+    /**
+     * Seconds from the start of the next frame `render` produces.
+     * @returns {number}
+     */
+    position_secs() {
+        const ret = wasm.scoresynth_position_secs(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Render the next frames into two `Float32Array` channel buffers of equal length and
+     * return how many frames were written; `0` once playback has ended.
+     * @param {Float32Array} left
+     * @param {Float32Array} right
+     * @returns {number}
+     */
+    render(left, right) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArrayF32ToWasm0(left, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(right, wasm.__wbindgen_malloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 4, 4); }
+            throw e;
+        }
+        const ret = wasm.scoresynth_render(this.__wbg_ptr, ptr0, len0, left, ptr1, len1, right);
+        return ret >>> 0;
+    }
+    /**
+     * Jump to `seconds` from the start.
+     * @param {number} seconds
+     */
+    seek_secs(seconds) {
+        wasm.scoresynth_seek_secs(this.__wbg_ptr, seconds);
+    }
+    /**
+     * Master volume; 1.0 is the default.
+     * @param {number} volume
+     */
+    set_master_volume(volume) {
+        wasm.scoresynth_set_master_volume(this.__wbg_ptr, volume);
+    }
+    /**
+     * Note addresses (`part:staff:measure:voice:note`) sounding at `seconds`, as a JSON array,
+     * for highlighting the score while it plays.
+     * @param {number} seconds
+     * @returns {string}
+     */
+    sounding_notes_json(seconds) {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.scoresynth_sounding_notes_json(this.__wbg_ptr, seconds);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+}
+if (Symbol.dispose) ScoreSynth.prototype[Symbol.dispose] = ScoreSynth.prototype.free;
+
+/**
  * Describe stable accordion preset IDs, constraints and contract version.
  * @returns {string}
  */
@@ -1616,6 +1743,106 @@ export function analyze_for_accordion(score_json) {
 }
 
 /**
+ * Authentic and half cadence arrivals from the learned DCML detector, with
+ * the same fields as `acorde analyze-cadences --method learned`.
+ * @param {string} score_json
+ * @returns {string}
+ */
+export function analyze_learned_cadences(score_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.analyze_learned_cadences(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Melodic profile of every part and staff as JSON, with the same
+ * `score_fingerprint` and `melodies` fields as `acorde analyze-melody`.
+ * @param {string} score_json
+ * @returns {string}
+ */
+export function analyze_melody(score_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.analyze_melody(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Read every sounding slice as a Roman numeral as JSON.
+ *
+ * `key` is a key name such as `f# minor` (empty for the Aarden-Essen
+ * estimate of the whole score); `local_radius` ≥ 0 estimates a key per
+ * measure instead and is ignored when `key` is given. The result has the
+ * same `score_fingerprint` and `roman_numerals` fields as the
+ * `acorde analyze-roman` CLI command.
+ * @param {string} score_json
+ * @param {string} key
+ * @param {number} local_radius
+ * @param {boolean} prefer_secondary_dominants
+ * @returns {string}
+ */
+export function analyze_roman_numerals(score_json, key, local_radius, prefer_secondary_dominants) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        const val3 = +local_radius;
+        const val4 = +prefer_secondary_dominants;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.analyze_roman_numerals(ptr0, len0, ptr1, len1, val3, val4);
+        var ptr5 = ret[0];
+        var len5 = ret[1];
+        if (ret[3]) {
+            ptr5 = 0; len5 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
+    } finally {
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
+    }
+}
+
+/**
  * Analyze chord labels, adjacent melodic intervals, and major/minor key candidates.
  *
  * Every result includes stable `NoteAddr` evidence and a rule identifier. Key estimation
@@ -1712,6 +1939,38 @@ export function annotate_authored_chords(target_json, source_json, options_json)
         return getStringFromWasm0(ptr4, len4);
     } finally {
         wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
+ * Write meter-aware beam states into every voice of a score (JSON string) that has no
+ * authored beams, and return the updated score JSON.
+ *
+ * Use this for newly composed notes: afterwards `render_score_svg` and
+ * `serialize_musicxml` show the same beat-based groups without any display option.
+ * Voices that already carry a beam state are left unchanged, and notes marked
+ * `explicit_unbeamed` stay flagged. See `acorde_core::Score::apply_auto_beams`.
+ * @param {string} score_json
+ * @returns {string}
+ */
+export function apply_auto_beams(score_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.apply_auto_beams(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -2704,6 +2963,78 @@ export function arrange_inner_voices_performance(score_json, request_json) {
 }
 
 /**
+ * Generate explicitly voiced legacy accompaniment with written bounds.
+ * @param {string} score_json
+ * @param {string} request_json
+ * @returns {string}
+ */
+export function arrange_legacy_accompaniment(score_json, request_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(request_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.arrange_legacy_accompaniment(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Realize an accordion solo or a phrase-sharing duet on the supplied buttons.
+ * @param {string} score_json
+ * @param {string} options_json
+ * @returns {string}
+ */
+export function arrange_performer_edition(score_json, options_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.arrange_performer_edition(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Move only explicitly permitted melody notes into preceding rests and develop a countermelody.
  * @param {string} score_json
  * @param {string} request_json
@@ -3605,6 +3936,46 @@ export function arrange_with_response_fills(score_json, accompaniment_json, resp
 }
 
 /**
+ * Add selected responses with standard-bass chord and bass notes on separate staves.
+ * @param {string} score_json
+ * @param {string} accompaniment_json
+ * @param {string} response_json
+ * @returns {string}
+ */
+export function arrange_with_response_fills_readable_standard_bass(score_json, accompaniment_json, response_json) {
+    let deferred5_0;
+    let deferred5_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(accompaniment_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(response_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.arrange_with_response_fills_readable_standard_bass(ptr0, len0, ptr1, len1, ptr2, len2);
+        var ptr4 = ret[0];
+        var len4 = ret[1];
+        if (ret[3]) {
+            ptr4 = 0; len4 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred5_0 = ptr4;
+        deferred5_1 = len4;
+        return getStringFromWasm0(ptr4, len4);
+    } finally {
+        wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
  * Generate accompaniment changes and rests on explicit physical measure ranges.
  * @param {string} score_json
  * @param {string} options_json
@@ -3626,6 +3997,42 @@ export function arrange_with_sections(score_json, options_json) {
             throw e;
         }
         const ret = wasm.arrange_with_sections(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Arrange sections with standard-bass chord and bass notes on separate staves.
+ * @param {string} score_json
+ * @param {string} options_json
+ * @returns {string}
+ */
+export function arrange_with_sections_readable_standard_bass(score_json, options_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.arrange_with_sections_readable_standard_bass(ptr0, len0, ptr1, len1);
         var ptr3 = ret[0];
         var len3 = ret[1];
         if (ret[3]) {
@@ -3815,6 +4222,34 @@ export function build_offline_render_manifest(score_json, options_json, request_
         return getStringFromWasm0(ptr4, len4);
     } finally {
         wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
+ * The sounding slices of a score written as chords on a grand staff
+ * (music21 `Score.chordify()`), as score JSON that can be rendered,
+ * exported or analyzed again.
+ * @param {string} score_json
+ * @returns {string}
+ */
+export function chordify_score(score_json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.chordify_score(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
 }
 
@@ -4316,6 +4751,34 @@ export function diff_scores(score_a_json, score_b_json) {
             throw e;
         }
         const ret = wasm.diff_scores(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Apply opt-in display beams, metric ties and polyphonic stem decisions to a score copy.
+ * @param {string} score_json
+ * @param {boolean} three_two
+ * @returns {string}
+ */
+export function engrave_rhythm(score_json, three_two) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        const val2 = +three_two;
+        const ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.engrave_rhythm(ptr0, len0, val2);
         var ptr3 = ret[0];
         var len3 = ret[1];
         if (ret[3]) {
@@ -5067,6 +5530,44 @@ export function parse_abc(text) {
 }
 
 /**
+ * Parse ABC Notation and render a small SVG preview of its first measures.
+ *
+ * See [`render_score_preview_svg`] for `options_json`.
+ * @param {string} text
+ * @param {string} options_json
+ * @returns {string}
+ */
+export function parse_abc_preview_svg(text, options_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.parse_abc_preview_svg(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Parse ABC Notation and render the canonical score directly to SVG.
  *
  * This convenience path reuses the documented ABC parser and the same SVG renderer as native
@@ -5301,6 +5802,44 @@ export function parse_midi(data) {
 }
 
 /**
+ * Parse MIDI bytes and render a small SVG preview of its first measures.
+ *
+ * See [`render_score_preview_svg`] for `options_json`.
+ * @param {Uint8Array | number[]} data
+ * @param {string} options_json
+ * @returns {string}
+ */
+export function parse_midi_preview_svg(data, options_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.parse_midi_preview_svg(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Parse MIDI bytes and render the canonical score directly to SVG.
  *
  * MIDI notation is necessarily a bounded projection of performance events; this helper does
@@ -5481,6 +6020,44 @@ export function parse_mscz(data) {
 }
 
 /**
+ * Parse a MuseScore .mscz archive and render a small SVG preview of its first measures.
+ *
+ * See [`render_score_preview_svg`] for `options_json`.
+ * @param {Uint8Array | number[]} data
+ * @param {string} options_json
+ * @returns {string}
+ */
+export function parse_mscz_preview_svg(data, options_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.parse_mscz_preview_svg(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Parse a MuseScore .mscz archive and render its bounded canonical score directly to SVG.
  * @param {Uint8Array | number[]} data
  * @param {string} options_json
@@ -5565,6 +6142,44 @@ export function parse_musicxml(xml) {
         return getStringFromWasm0(ptr2, len2);
     } finally {
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Parse MusicXML and render a small SVG preview of its first measures.
+ *
+ * See [`render_score_preview_svg`] for `options_json`.
+ * @param {string} xml
+ * @param {string} options_json
+ * @returns {string}
+ */
+export function parse_musicxml_preview_svg(xml, options_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(xml, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.parse_musicxml_preview_svg(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 
@@ -5656,6 +6271,44 @@ export function parse_mxl(data) {
         return getStringFromWasm0(ptr2, len2);
     } finally {
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Parse compressed MusicXML (.mxl bytes) and render a small SVG preview of its first measures.
+ *
+ * See [`render_score_preview_svg`] for `options_json`.
+ * @param {Uint8Array | number[]} data
+ * @param {string} options_json
+ * @returns {string}
+ */
+export function parse_mxl_preview_svg(data, options_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_malloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.parse_mxl_preview_svg(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 
@@ -5839,6 +6492,46 @@ export function plan_instruments(score_json, request_json) {
 }
 
 /**
+ * Reflow an extracted part around written rests and report short page turns.
+ * @param {string} score_json
+ * @param {string} config_json
+ * @param {number} bpm
+ * @param {number} minimum_ms
+ * @returns {string}
+ */
+export function plan_part_page_turns(score_json, config_json, bpm, minimum_ms) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        const val3 = +bpm;
+        const val4 = +minimum_ms;
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(config_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.plan_part_page_turns(ptr0, len0, ptr1, len1, val3, val4);
+        var ptr5 = ret[0];
+        var len5 = ret[1];
+        if (ret[3]) {
+            ptr5 = 0; len5 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
+    } finally {
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
+    }
+}
+
+/**
  * Preview a structural command without changing the supplied score.
  *
  * The returned `StructuralChangePlan` reports whether the command can apply,
@@ -5981,6 +6674,45 @@ export function project_tablature_performance(score_json, options_json) {
 }
 
 /**
+ * Realize a Roman numeral figure (`V65/V`, `It6`) in a key (`C major`,
+ * `f# minor`) as JSON with `pitches` (such as `F#5`), `root`,
+ * `scale_degree`, `roman_numeral` and `secondary_key`, as music21's
+ * `RomanNumeral(figure, key)` does.
+ * @param {string} figure
+ * @param {string} key
+ * @returns {string}
+ */
+export function realize_roman_numeral(figure, key) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(figure, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(key, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.realize_roman_numeral(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Replace selected generated measures while preserving source and locks.
  * @param {string} score_json
  * @param {string} request_json
@@ -6013,6 +6745,50 @@ export function regenerate_arrangement_region(score_json, request_json) {
         return getStringFromWasm0(ptr3, len3);
     } finally {
         wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Regenerate a region in a source-bound form, keeping specified measures fixed.
+ * @param {string} score_json
+ * @param {string} resolved_json
+ * @param {string} treatment_json
+ * @param {string} locks_json
+ * @returns {string}
+ */
+export function regenerate_ensemble_form_region(score_json, resolved_json, treatment_json, locks_json) {
+    let deferred6_0;
+    let deferred6_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(resolved_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(treatment_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passStringToWasm0(locks_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len3 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.regenerate_ensemble_form_region(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        var ptr5 = ret[0];
+        var len5 = ret[1];
+        if (ret[3]) {
+            ptr5 = 0; len5 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred6_0 = ptr5;
+        deferred6_1 = len5;
+        return getStringFromWasm0(ptr5, len5);
+    } finally {
+        wasm.__wbindgen_free(deferred6_0, deferred6_1, 1);
     }
 }
 
@@ -6118,6 +6894,48 @@ export function render_score_metadata(score_json, layout_json, options_json) {
         return getStringFromWasm0(ptr4, len4);
     } finally {
         wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
+ * Render the first measures of a score (JSON string) as a small, single-system SVG preview.
+ *
+ * `options_json` is a (partial) [`acorde_render_svg::PreviewOptions`] JSON object, e.g.
+ * `{"measures":4,"width":480,"staff_size":8}`; `"{}"` renders the first four measures at
+ * 480 px. Other fields: `measures_per_system` (default: every previewed measure on one
+ * system), `show_title` (keep score-level text, default `false`) and `interactive`
+ * (default `false`).
+ * @param {string} score_json
+ * @param {string} options_json
+ * @returns {string}
+ */
+export function render_score_preview_svg(score_json, options_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.render_score_preview_svg(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 
@@ -6860,6 +7678,42 @@ export function replay_integrated_arrangement(score_json, resolved_json) {
 }
 
 /**
+ * Replay a legacy accompaniment only against its original source score.
+ * @param {string} score_json
+ * @param {string} resolved_json
+ * @returns {string}
+ */
+export function replay_legacy_accompaniment(score_json, resolved_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(resolved_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.replay_legacy_accompaniment(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
  * Replay the selected target-key progression after checking the original permissions.
  * @param {string} score_json
  * @param {string} resolved_json
@@ -7067,6 +7921,56 @@ export function roman_numeral(chord_json, key_json) {
 }
 
 /**
+ * Pitches of a scale as JSON (`kind`, `tonic`, `pitches`), as music21's
+ * `getPitches(minPitch, maxPitch, direction)`; `min`, `max` and
+ * `direction` (`asc`, `desc` or `bi`) may be empty.
+ * @param {string} kind
+ * @param {string} tonic
+ * @param {string} min
+ * @param {string} max
+ * @param {string} direction
+ * @returns {string}
+ */
+export function scale_pitches(kind, tonic, min, max, direction) {
+    let deferred7_0;
+    let deferred7_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4;
+        try {
+            ptr0 = passStringToWasm0(kind, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(tonic, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(min, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+            ptr3 = passStringToWasm0(max, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len3 = WASM_VECTOR_LEN;
+            ptr4 = passStringToWasm0(direction, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len4 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr4) { wasm.__wbindgen_free(ptr4, len4 * 1, 1); }
+            if (ptr3) { wasm.__wbindgen_free(ptr3, len3 * 1, 1); }
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.scale_pitches(ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4);
+        var ptr6 = ret[0];
+        var len6 = ret[1];
+        if (ret[3]) {
+            ptr6 = 0; len6 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred7_0 = ptr6;
+        deferred7_1 = len6;
+        return getStringFromWasm0(ptr6, len6);
+    } finally {
+        wasm.__wbindgen_free(deferred7_0, deferred7_1, 1);
+    }
+}
+
+/**
  * Return the total duration of a score in seconds (uses score tempo and repeat structure).
  * @param {string} score_json
  * @returns {number}
@@ -7210,6 +8114,46 @@ export function screen_harmony_groove_standard_bass(score_json, resolved_json, p
 }
 
 /**
+ * Screen explicit left-hand staves of a score against actual button pitches.
+ * @param {string} score_json
+ * @param {string} staves_json
+ * @param {string} profile_json
+ * @returns {string}
+ */
+export function screen_standard_bass_staves(score_json, staves_json, profile_json) {
+    let deferred5_0;
+    let deferred5_1;
+    try {
+        let ptr0, len0, ptr1, len1, ptr2, len2;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(staves_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+            ptr2 = passStringToWasm0(profile_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len2 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr2) { wasm.__wbindgen_free(ptr2, len2 * 1, 1); }
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.screen_standard_bass_staves(ptr0, len0, ptr1, len1, ptr2, len2);
+        var ptr4 = ret[0];
+        var len4 = ret[1];
+        if (ret[3]) {
+            ptr4 = 0; len4 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred5_0 = ptr4;
+        deferred5_1 = len4;
+        return getStringFromWasm0(ptr4, len4);
+    } finally {
+        wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
+    }
+}
+
+/**
  * Select one authored fingering candidate without modifying the score.
  *
  * `policy` accepts `source-order`, `lowest`, or `highest`. The result is a
@@ -7255,6 +8199,48 @@ export function select_fingering(score_json, part, staff, measure, voice, note, 
         return getStringFromWasm0(ptr8, len8);
     } finally {
         wasm.__wbindgen_free(deferred9_0, deferred9_1, 1);
+    }
+}
+
+/**
+ * Keep only a selection of a score (music21-style `Stream` filtering).
+ *
+ * `selection_json` is a `ScoreSelection` object such as
+ * `{"parts":[0],"voices":[0],"measures":[4,11]}` (any field may be left
+ * out). Unselected voices are emptied and the shape is kept, so note
+ * addresses in any analysis of the returned score JSON name notes of the
+ * original score.
+ * @param {string} score_json
+ * @param {string} selection_json
+ * @returns {string}
+ */
+export function select_score(score_json, selection_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(selection_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.select_score(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
     }
 }
 
@@ -7574,6 +8560,40 @@ export function serialize_musicxml_report(score_json) {
     } finally {
         wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
     }
+}
+
+/**
+ * Write the realized performance of a score as MIDI bytes.
+ *
+ * Unlike [`serialize_midi`], which keeps notation for round trips, this plays out ornaments,
+ * grace notes, tremolo and arpeggios, and turns bends, slides, glissandi, vibrato, scoops,
+ * falls and microtones into pitch-bend messages (RPN range 24 semitones).
+ *
+ * `options_json` is partial `PlaybackOptions` JSON; pass `""` or `"{}"` for the defaults,
+ * which play ornaments out in the key (`"realization_profile":"ornament-arpeggio-v2"`).
+ * @param {string} score_json
+ * @param {string} options_json
+ * @returns {Uint8Array}
+ */
+export function serialize_performance_midi(score_json, options_json) {
+    let ptr0, len0, ptr1, len1;
+    try {
+        ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len0 = WASM_VECTOR_LEN;
+        ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        len1 = WASM_VECTOR_LEN;
+    } catch (e) {
+        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+        throw e;
+    }
+    const ret = wasm.serialize_performance_midi(ptr0, len0, ptr1, len1);
+    if (ret[3]) {
+        throw takeFromExternrefTable0(ret[2]);
+    }
+    var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+    return v3;
 }
 
 /**
@@ -8563,13 +9583,16 @@ export function validate_score(score_json) {
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
+        __wbg___wbindgen_copy_to_typed_array_680b191e71920dc1: function(arg0, arg1, arg2) {
+            new Uint8Array(arg2.buffer, arg2.byteOffset, arg2.byteLength).set(getArrayU8FromWasm0(arg0, arg1));
+        },
         __wbg___wbindgen_throw_4c88d8bf264fd984: function(arg0, arg1) {
             throw new Error(getStringFromWasm0(arg0, arg1));
         },
-        __wbg_getRandomValues_26d69b34970fd16e: function() { return handleError(function (arg0, arg1) {
+        __wbg_getRandomValues_01076ebaa66264dc: function() { return handleError(function (arg0, arg1) {
             globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
         }, arguments); },
-        __wbg_getRandomValues_8b6f1f663e6f188d: function() { return handleError(function (arg0, arg1) {
+        __wbg_getRandomValues_2dd18d196cda08aa: function() { return handleError(function (arg0, arg1) {
             globalThis.crypto.getRandomValues(getArrayU8FromWasm0(arg0, arg1));
         }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
@@ -8598,6 +9621,9 @@ const AnalysisCacheFinalization = (typeof FinalizationRegistry === 'undefined')
 const ScoreEngineFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_scoreengine_free(ptr, 1));
+const ScoreSynthFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_scoresynth_free(ptr, 1));
 
 function addToExternrefTable0(obj) {
     const idx = wasm.__externref_table_alloc();
@@ -8608,6 +9634,14 @@ function addToExternrefTable0(obj) {
 function getArrayU8FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
+}
+
+let cachedFloat32ArrayMemory0 = null;
+function getFloat32ArrayMemory0() {
+    if (cachedFloat32ArrayMemory0 === null || cachedFloat32ArrayMemory0.byteLength === 0) {
+        cachedFloat32ArrayMemory0 = new Float32Array(wasm.memory.buffer);
+    }
+    return cachedFloat32ArrayMemory0;
 }
 
 function getStringFromWasm0(ptr, len) {
@@ -8639,6 +9673,13 @@ function isLikeNone(x) {
 function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
+function passArrayF32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getFloat32ArrayMemory0().set(arg, ptr / 4);
     WASM_VECTOR_LEN = arg.length;
     return ptr;
 }
@@ -8720,6 +9761,7 @@ function __wbg_finalize_init(instance, module) {
     wasmInstance = instance;
     wasm = instance.exports;
     wasmModule = module;
+    cachedFloat32ArrayMemory0 = null;
     cachedUint8ArrayMemory0 = null;
     wasm.__wbindgen_start();
     return wasm;

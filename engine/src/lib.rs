@@ -321,20 +321,16 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
             bpm,
             loop_region,
         } => {
-            let options = PlaybackOptions {
-                bpm_override: bpm,
-                loop_region,
-                ..Default::default()
-            };
+            let mut options = PlaybackOptions::default();
+            options.bpm_override = bpm;
+            options.loop_region = loop_region;
             serde_json::to_value(to_playback_events(&score, &options))
                 .map_err(|error| error.to_string())
         }
         Request::PlaybackPosition { elapsed_secs, bpm } => {
             let state = current_engine(engine)?;
-            let options = PlaybackOptions {
-                bpm_override: bpm,
-                ..Default::default()
-            };
+            let mut options = PlaybackOptions::default();
+            options.bpm_override = bpm;
             serde_json::to_value(compute_playback_position(
                 &state.score,
                 &options,
@@ -397,7 +393,7 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
             };
             Ok(serde_json::json!({
                 "contract_version": acorde_soundfont::PLAYBACK_CONTRACT_VERSION,
-                "format": match asset.format { acorde_soundfont::SoundFontFormat::Sf2 => "sf2", acorde_soundfont::SoundFontFormat::Sf3 => "sf3" },
+                "format": match asset.format { acorde_soundfont::SoundFontFormat::Sf2 => "sf2", acorde_soundfont::SoundFontFormat::Sf3 => "sf3", _ => return Err("unsupported SoundFont format".into()) },
                 "checksum": asset.checksum,
                 "provider_version": asset.provider_version,
                 "preset_count": asset.presets.len(),
@@ -740,6 +736,30 @@ fn attach_bytes(request: Request, bytes: Vec<u8>) -> Result<Request, String> {
 
 #[cfg(test)]
 mod tests {
+    fn options_at_120_bpm() -> PlaybackOptions {
+        let mut options = PlaybackOptions::default();
+        options.bpm_override = Some(120);
+        options
+    }
+
+    // `SampleRegion` cannot be built field by field outside Acorde, so tests start
+    // from a real region of the CC0 SF2 fixture and overwrite what they assert on.
+    fn base_region() -> SampleRegion {
+        let data = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../acorde/tests/fixtures/UprightPianoKW-small-20190703.sf2"
+        ))
+        .expect("real CC0 SF2 fixture");
+        let materialized =
+            load_materialized(&data, "fixture-provider").expect("real SF2 materializes");
+        materialized
+            .zones()
+            .first()
+            .expect("SF2 zone")
+            .region
+            .clone()
+    }
+
     use super::*;
 
     const FIXTURE: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -864,13 +884,7 @@ mod tests {
     #[test]
     fn playback_fixture_preserves_address_timing_and_measure_position() {
         let score = parse_musicxml(FIXTURE).expect("fixture parses");
-        let events = to_playback_events(
-            &score,
-            &PlaybackOptions {
-                bpm_override: Some(120),
-                ..Default::default()
-            },
-        );
+        let events = to_playback_events(&score, &options_at_120_bpm());
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].address.as_deref(), Some("0:0:0:0:0"));
         assert_eq!(events[0].time_beats, 0.0);
@@ -878,15 +892,8 @@ mod tests {
         assert!((events[0].duration_beats - 1.0).abs() < f64::EPSILON);
         assert!((events[0].duration_secs - 0.5).abs() < f64::EPSILON);
 
-        let position = compute_playback_position(
-            &score,
-            &PlaybackOptions {
-                bpm_override: Some(120),
-                ..Default::default()
-            },
-            0.75,
-        )
-        .expect("position exists inside the fixture");
+        let position = compute_playback_position(&score, &options_at_120_bpm(), 0.75)
+            .expect("position exists inside the fixture");
         assert_eq!(position.measure_index, 0);
         assert!(position.beat > 1.0);
     }
@@ -894,13 +901,7 @@ mod tests {
     #[test]
     fn playback_fixture_preserves_measure_boundary_timing_and_order() {
         let score = parse_musicxml(TWO_MEASURE_FIXTURE).expect("two measure fixture parses");
-        let events = to_playback_events(
-            &score,
-            &PlaybackOptions {
-                bpm_override: Some(120),
-                ..Default::default()
-            },
-        );
+        let events = to_playback_events(&score, &options_at_120_bpm());
         assert_eq!(events.len(), 2);
         assert_eq!(events[0].address.as_deref(), Some("0:0:0:0:0"));
         assert_eq!(events[1].address.as_deref(), Some("0:0:1:0:0"));
@@ -908,15 +909,8 @@ mod tests {
         assert_eq!(events[1].time_beats, 4.0);
         assert_eq!(events[0].time_secs, 0.0);
         assert_eq!(events[1].time_secs, 2.0);
-        let position = compute_playback_position(
-            &score,
-            &PlaybackOptions {
-                bpm_override: Some(120),
-                ..Default::default()
-            },
-            2.01,
-        )
-        .expect("position exists just after the second measure boundary");
+        let position = compute_playback_position(&score, &options_at_120_bpm(), 2.01)
+            .expect("position exists just after the second measure boundary");
         assert_eq!(position.measure_index, 1);
         assert!(position.beat > 0.0);
     }
@@ -1203,47 +1197,51 @@ mod tests {
                 Ok(())
             }
         }
-        let region = SampleRegion {
-            sample_id: 7,
-            start_frame: 0,
-            end_frame: 4,
-            key_min: 60,
-            key_max: 60,
-            velocity_min: 1,
-            velocity_max: 127,
-            root_key: 60,
-            fine_tune_cents: 0,
-            attenuation_db: 0.0,
-            sample_rate: 44_100,
-            compression: acorde_soundfont::SampleCompression::Pcm16,
-            loop_points: None,
-            attack_secs: 0.0,
-            decay_secs: 0.0,
-            sustain_level: 1.0,
-            release_secs: 0.1,
+        let region = {
+            let mut value = base_region();
+            value.sample_id = 7;
+            value.start_frame = 0;
+            value.end_frame = 4;
+            value.key_min = 60;
+            value.key_max = 60;
+            value.velocity_min = 1;
+            value.velocity_max = 127;
+            value.root_key = 60;
+            value.fine_tune_cents = 0;
+            value.attenuation_db = 0.0;
+            value.sample_rate = 44_100;
+            value.compression = acorde_soundfont::SampleCompression::Pcm16;
+            value.loop_points = None;
+            value.attack_secs = 0.0;
+            value.decay_secs = 0.0;
+            value.sustain_level = 1.0;
+            value.release_secs = 0.1;
+            value
         };
-        let event = PlaybackEvent {
-            address: Some("0:0:0:0:0".into()),
-            source: None,
-            source_voice_number: None,
-            time_beats: 0.0,
-            time_secs: 0.0,
-            pitch_midi: 60,
-            pitch_midi_cents: 0,
-            pitch_bend_curve: Vec::new(),
-            post_note_pause_beats: 0.0,
-            articulations: Vec::new(),
-            chord_symbol: None,
-            guitar_technique: None,
-            velocity: 100,
-            duration_beats: 1.0,
-            duration_secs: 0.5,
-            pedal: false,
-            part_index: 0,
-            channel: 0,
-            program: 0,
-            instrument_id: None,
-            is_metronome: false,
+        let event = {
+            let mut value = PlaybackEvent::default();
+            value.address = Some("0:0:0:0:0".into());
+            value.source = None;
+            value.source_voice_number = None;
+            value.time_beats = 0.0;
+            value.time_secs = 0.0;
+            value.pitch_midi = 60;
+            value.pitch_midi_cents = 0;
+            value.pitch_bend_curve = Vec::new();
+            value.post_note_pause_beats = 0.0;
+            value.articulations = Vec::new();
+            value.chord_symbol = None;
+            value.guitar_technique = None;
+            value.velocity = 100;
+            value.duration_beats = 1.0;
+            value.duration_secs = 0.5;
+            value.pedal = false;
+            value.part_index = 0;
+            value.channel = 0;
+            value.program = 0;
+            value.instrument_id = None;
+            value.is_metronome = false;
+            value
         };
         let action =
             schedule_sample_note_on(3, event, &region, 1.0).expect("fixture region schedules");
@@ -1261,48 +1259,52 @@ mod tests {
 
     #[test]
     fn acorde_v1_1_0_preset_zone_mapping_preserves_playback_address() {
-        let region = SampleRegion {
-            sample_id: 11,
-            start_frame: 0,
-            end_frame: 4,
-            key_min: 60,
-            key_max: 72,
-            velocity_min: 1,
-            velocity_max: 127,
-            root_key: 60,
-            fine_tune_cents: 0,
-            attenuation_db: 0.0,
-            sample_rate: 44_100,
-            compression: acorde_soundfont::SampleCompression::Pcm16,
-            loop_points: None,
-            attack_secs: 0.0,
-            decay_secs: 0.0,
-            sustain_level: 1.0,
-            release_secs: 0.1,
+        let region = {
+            let mut value = base_region();
+            value.sample_id = 11;
+            value.start_frame = 0;
+            value.end_frame = 4;
+            value.key_min = 60;
+            value.key_max = 72;
+            value.velocity_min = 1;
+            value.velocity_max = 127;
+            value.root_key = 60;
+            value.fine_tune_cents = 0;
+            value.attenuation_db = 0.0;
+            value.sample_rate = 44_100;
+            value.compression = acorde_soundfont::SampleCompression::Pcm16;
+            value.loop_points = None;
+            value.attack_secs = 0.0;
+            value.decay_secs = 0.0;
+            value.sustain_level = 1.0;
+            value.release_secs = 0.1;
+            value
         };
         let zone = SoundFontPresetZone::new(0, 0, region).expect("valid preset zone");
-        let event = PlaybackEvent {
-            address: Some("0:0:1:1:0".into()),
-            source: None,
-            source_voice_number: None,
-            time_beats: 0.0,
-            time_secs: 0.0,
-            pitch_midi: 64,
-            pitch_midi_cents: 0,
-            pitch_bend_curve: Vec::new(),
-            post_note_pause_beats: 0.0,
-            articulations: Vec::new(),
-            chord_symbol: None,
-            guitar_technique: None,
-            velocity: 96,
-            duration_beats: 1.0,
-            duration_secs: 0.5,
-            pedal: false,
-            part_index: 0,
-            channel: 0,
-            program: 0,
-            instrument_id: None,
-            is_metronome: false,
+        let event = {
+            let mut value = PlaybackEvent::default();
+            value.address = Some("0:0:1:1:0".into());
+            value.source = None;
+            value.source_voice_number = None;
+            value.time_beats = 0.0;
+            value.time_secs = 0.0;
+            value.pitch_midi = 64;
+            value.pitch_midi_cents = 0;
+            value.pitch_bend_curve = Vec::new();
+            value.post_note_pause_beats = 0.0;
+            value.articulations = Vec::new();
+            value.chord_symbol = None;
+            value.guitar_technique = None;
+            value.velocity = 96;
+            value.duration_beats = 1.0;
+            value.duration_secs = 0.5;
+            value.pedal = false;
+            value.part_index = 0;
+            value.channel = 0;
+            value.program = 0;
+            value.instrument_id = None;
+            value.is_metronome = false;
+            value
         };
         let action =
             schedule_preset_note_on(7, event, &[zone], 0, 0, 1.0).expect("preset zone schedules");
@@ -1333,47 +1335,51 @@ mod tests {
             sf2.extend(value.to_le_bytes());
         }
         let sample = decode_sf2_pcm16(&sf2, 0, 4, 2, 1).expect("acorde decodes SF2 PCM");
-        let region = SampleRegion {
-            sample_id: 9,
-            start_frame: 0,
-            end_frame: 4,
-            key_min: 60,
-            key_max: 60,
-            velocity_min: 1,
-            velocity_max: 127,
-            root_key: 60,
-            fine_tune_cents: 0,
-            attenuation_db: 0.0,
-            sample_rate: 2,
-            compression: acorde_soundfont::SampleCompression::Pcm16,
-            loop_points: None,
-            attack_secs: 0.0,
-            decay_secs: 0.0,
-            sustain_level: 1.0,
-            release_secs: 0.0,
+        let region = {
+            let mut value = base_region();
+            value.sample_id = 9;
+            value.start_frame = 0;
+            value.end_frame = 4;
+            value.key_min = 60;
+            value.key_max = 60;
+            value.velocity_min = 1;
+            value.velocity_max = 127;
+            value.root_key = 60;
+            value.fine_tune_cents = 0;
+            value.attenuation_db = 0.0;
+            value.sample_rate = 2;
+            value.compression = acorde_soundfont::SampleCompression::Pcm16;
+            value.loop_points = None;
+            value.attack_secs = 0.0;
+            value.decay_secs = 0.0;
+            value.sustain_level = 1.0;
+            value.release_secs = 0.0;
+            value
         };
-        let event = PlaybackEvent {
-            address: Some("0:0:0:1:0".into()),
-            source: None,
-            source_voice_number: None,
-            time_beats: 0.0,
-            time_secs: 0.0,
-            pitch_midi: 60,
-            pitch_midi_cents: 0,
-            pitch_bend_curve: Vec::new(),
-            post_note_pause_beats: 0.0,
-            articulations: Vec::new(),
-            chord_symbol: None,
-            guitar_technique: None,
-            velocity: 127,
-            duration_beats: 1.0,
-            duration_secs: 1.0,
-            pedal: false,
-            part_index: 0,
-            channel: 0,
-            program: 0,
-            instrument_id: None,
-            is_metronome: false,
+        let event = {
+            let mut value = PlaybackEvent::default();
+            value.address = Some("0:0:0:1:0".into());
+            value.source = None;
+            value.source_voice_number = None;
+            value.time_beats = 0.0;
+            value.time_secs = 0.0;
+            value.pitch_midi = 60;
+            value.pitch_midi_cents = 0;
+            value.pitch_bend_curve = Vec::new();
+            value.post_note_pause_beats = 0.0;
+            value.articulations = Vec::new();
+            value.chord_symbol = None;
+            value.guitar_technique = None;
+            value.velocity = 127;
+            value.duration_beats = 1.0;
+            value.duration_secs = 1.0;
+            value.pedal = false;
+            value.part_index = 0;
+            value.channel = 0;
+            value.program = 0;
+            value.instrument_id = None;
+            value.is_metronome = false;
+            value
         };
         let action = schedule_sample_note_on(4, event, &region, 1.0)
             .expect("acorde schedules sample action");
@@ -1435,28 +1441,30 @@ mod tests {
     }
 
     fn soundfont_playback_event(key: u8, velocity: u8) -> PlaybackEvent {
-        PlaybackEvent {
-            address: Some("0:0:0:0:0".into()),
-            source: None,
-            source_voice_number: Some(1),
-            time_beats: 0.0,
-            time_secs: 0.0,
-            pitch_midi: key,
-            pitch_midi_cents: 0,
-            pitch_bend_curve: Vec::new(),
-            post_note_pause_beats: 0.0,
-            articulations: Vec::new(),
-            chord_symbol: None,
-            guitar_technique: None,
-            velocity,
-            duration_beats: 1.0,
-            duration_secs: 0.5,
-            pedal: false,
-            part_index: 0,
-            channel: 0,
-            program: 0,
-            instrument_id: None,
-            is_metronome: false,
+        {
+            let mut value = PlaybackEvent::default();
+            value.address = Some("0:0:0:0:0".into());
+            value.source = None;
+            value.source_voice_number = Some(1);
+            value.time_beats = 0.0;
+            value.time_secs = 0.0;
+            value.pitch_midi = key;
+            value.pitch_midi_cents = 0;
+            value.pitch_bend_curve = Vec::new();
+            value.post_note_pause_beats = 0.0;
+            value.articulations = Vec::new();
+            value.chord_symbol = None;
+            value.guitar_technique = None;
+            value.velocity = velocity;
+            value.duration_beats = 1.0;
+            value.duration_secs = 0.5;
+            value.pedal = false;
+            value.part_index = 0;
+            value.channel = 0;
+            value.program = 0;
+            value.instrument_id = None;
+            value.is_metronome = false;
+            value
         }
     }
 
