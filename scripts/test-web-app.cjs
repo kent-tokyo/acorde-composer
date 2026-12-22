@@ -83,6 +83,11 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await arranged.waitForFunction((count) => document.querySelectorAll('#score svg [data-acorde-kind="note"]').length > count, before, { timeout: 30_000 });
     await arranged.evaluate(() => document.querySelector('#arrange-revert').click());
     await arranged.waitForFunction((count) => document.querySelectorAll('#score svg [data-acorde-kind="note"]').length === count, before, { timeout: 30_000 });
+    // Removing and applying are Undo steps.
+    await arranged.evaluate(() => document.querySelector('#undo-button').click());
+    await arranged.waitForFunction((count) => document.querySelectorAll('#score svg [data-acorde-kind="note"]').length > count, before, { timeout: 30_000 });
+    await arranged.evaluate(() => document.querySelector('#undo-button').click());
+    await arranged.waitForFunction((count) => document.querySelectorAll('#score svg [data-acorde-kind="note"]').length === count, before, { timeout: 30_000 });
     await arranged.evaluate(() => document.querySelector('#practice-button').click());
     await arranged.waitForFunction(() => document.querySelector('#practice-button').textContent === '練習 60%');
     await arranged.waitForFunction(() => document.querySelector('#practice-button').textContent === '練習 70%', null, { timeout: 30_000 });

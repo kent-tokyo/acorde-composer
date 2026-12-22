@@ -14,7 +14,7 @@ import { createMenuBar, showContextMenu } from './menu.js';
 const { assertScoreSize, assertEngineRequestSize } = require('../../lib/limits.cjs');
 const { inspectSoundfontAsset } = require('../../lib/soundfont-asset.cjs');
 const { buildNewScoreXml } = require('../../lib/templates.cjs');
-const { notationLosses } = require('../../lib/fidelity.cjs');
+const { notationLosses, uncheckedLoss } = require('../../lib/fidelity.cjs');
 const { addComposerImportWarnings } = require('../../lib/import-diagnostics.cjs');
 const { assertCommand, normalizeCommandForEngine } = require('../../lib/command-schema.cjs');
 const { assessOmrProposal, createOmrReviewQueue, findOmrItemAtPoint, normalizeOmrRunResult, transitionOmrItem } = require('../../lib/omr-boundary.cjs');
@@ -117,6 +117,8 @@ function installBrowserHost() {
         report = { ...report, diagnostics: [...losses, ...(report.diagnostics || [])] };
       } catch (error) {
         console.warn(`[acorde] could not compare the saved form: ${error?.message || error}`);
+        losses = [uncheckedLoss(error)];
+        report = { ...report, diagnostics: [...losses, ...(report.diagnostics || [])] };
       }
     }
     documentHandle = isMusicXml ? handle : null;
@@ -232,6 +234,9 @@ function installBrowserHost() {
     redo: () => call({ op: 'redo' }),
     renderCurrent: (width, options = {}) => call({ op: 'render_current', width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive }),
     loadScore: (score) => call({ op: 'load_score', score }),
+    replaceScore: (score) => call({ op: 'replace_score', score }),
+    // The score on screen no longer comes from the opened file, so Save must ask where.
+    detachDocument: () => { documentHandle = null; documentModified = null; },
     extractPart: (score, partIndex) => call({ op: 'extract_part', score, part_index: partIndex }),
     serializeCurrent: () => call({ op: 'serialize_current' }),
     serializeMidi: (score) => call({ op: 'serialize_midi', score }),
