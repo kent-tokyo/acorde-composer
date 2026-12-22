@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.6.0 — 2026-12-22
+
+- Editing long scores is much faster: the measure click areas are now measured in one pass instead of forcing a layout per measure. On a 1,000-measure score (cloud Linux, Chromium) an arrow-key pitch edit went from about 0.7–1.1 s to 0.35–0.5 s, and opening from about 0.9 s to 0.6 s. A 100-measure score stays around 40–70 ms.
+
 ## 1.5.0 — 2026-12-22
 
 - New "Arrange" button: adds an accordion accompaniment under a one-staff melody (six patterns, one chord per measure, prefilled from chord symbols), with preview, apply and take-back. Uses Acorde's arrangement API.

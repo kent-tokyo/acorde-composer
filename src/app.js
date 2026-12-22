@@ -550,19 +550,23 @@ function installMeasureHitAreas() {
   if (!scoreRoot || !currentScore) return;
   const measuresPerSystem = currentRenderOptions().measuresPerSystem;
   const markers = [...svg.querySelectorAll('[data-acorde-kind="measure"]:not(.acorde-measure-hit-area)')];
-  markers.forEach((marker) => {
+  // Read every staff box before inserting anything: a getBBox after a DOM write
+  // forces a new layout, which made each edit of a long score take seconds.
+  const staffBounds = new Map([...svg.querySelectorAll('[data-acorde-kind="staff-group"]')].map((group) => [`${group.dataset.part}:${group.dataset.staff}:${group.dataset.row}`, group.getBBox?.()]));
+  const hitAreas = markers.map((marker) => {
     const part = Number(marker.dataset.part); const staff = Number(marker.dataset.staff); const measure = Number(marker.dataset.measure);
     const measureCount = currentScore.parts?.[part]?.staves?.[staff]?.measures?.length || 0;
     const row = Math.floor(measure / measuresPerSystem);
-    const staffGroup = svg.querySelector(`[data-acorde-kind="staff-group"][data-part="${part}"][data-staff="${staff}"][data-row="${row}"]`);
-    const bounds = staffGroup?.getBBox?.();
-    const area = window.AcordeRenderPolicy.measureHitArea(measure, measureCount, measuresPerSystem, bounds);
-    if (!area) return;
+    const area = window.AcordeRenderPolicy.measureHitArea(measure, measureCount, measuresPerSystem, staffBounds.get(`${part}:${staff}:${row}`));
+    if (!area) return null;
     const hitArea = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     hitArea.setAttribute('class', 'acorde-measure-hit-area'); hitArea.setAttribute('data-acorde-kind', 'measure'); hitArea.setAttribute('data-part', String(part)); hitArea.setAttribute('data-staff', String(staff)); hitArea.setAttribute('data-measure', String(measure));
     hitArea.setAttribute('x', String(area.x)); hitArea.setAttribute('y', String(area.y)); hitArea.setAttribute('width', String(area.width)); hitArea.setAttribute('height', String(area.height)); hitArea.setAttribute('fill', 'transparent'); hitArea.setAttribute('pointer-events', 'all');
-    scoreRoot.insertBefore(hitArea, scoreRoot.firstChild);
+    return hitArea;
   });
+  const fragment = document.createDocumentFragment();
+  fragment.append(...hitAreas.filter(Boolean).reverse());
+  scoreRoot.insertBefore(fragment, scoreRoot.firstChild);
 }
 function sanitizedScoreSvg(svg) {
   const parsed = new DOMParser().parseFromString(String(svg), 'image/svg+xml');
