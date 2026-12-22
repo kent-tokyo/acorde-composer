@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.12.0 — 2026-12-23
+
+- Practice settings: starting speed, step, repeats per speed, right or left hand only, and a count-in. They are kept in the browser.
+- A history of the last 20 practice sessions, with the passes played and the highest speed reached.
+
 ## 1.11.0 — 2026-12-23
 
 - Smaller first download: the Playground's engines (about 11 MB) are fetched when the Playground is first opened, so the Playground needs one online visit before it works offline.
