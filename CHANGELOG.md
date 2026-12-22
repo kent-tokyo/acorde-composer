@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.4.0 — 2026-12-22
+
+- Opening a MusicXML or MXL file lists the notation that saving it would drop (for example secondary beams, kent-tokyo/acorde#733). Saving then asks first and writes a new file, leaving the original untouched.
+- Repeated diagnostics are shown once with a count.
+
 ## 1.3.0 — 2026-12-22
 
 - Export PDF now writes a vector PDF directly (A3, A4, A5 or Letter, portrait or landscape) instead of opening the print dialog. Latin and Japanese text use embedded Noto fonts (OFL). Margins are widened where a title or part label needs the room. Print still uses the browser dialog.
