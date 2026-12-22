@@ -28,7 +28,7 @@ jobs:
         with:
           repository: kent-tokyo/acorde
           path: acorde
-          ref: v3.3.1
+          ref: 997bd858151fd74916085b2ae04d4019276d7c05 # 3.4.0, not tagged yet
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown

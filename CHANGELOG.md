@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.8.0 — 2026-12-23
+
+- Acorde 3.4.0: secondary and third-level beams and arpeggios now survive saving (all of them on the six test scores).
+- Before overwriting, Composer also compares notes, rests, chord symbols, lyrics, dynamics and hairpins bar by bar, so a changed or moved one is reported even when the counts match.
+
 ## 1.7.1 — 2026-12-23
 
 - Removing the accompaniment now takes out only what was added: melody edits made after applying it stay.
