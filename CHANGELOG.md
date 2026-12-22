@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.7.0 — 2026-12-22
+
+- New practice button: repeats the selected measures (or the whole score), starting at 60% of the tempo and adding 10% per repeat up to full speed.
+- Bellows marks and accordion registers need support in Acorde (kent-tokyo/acorde#737) and are not included.
+
 ## 1.6.0 — 2026-12-22
 
 - Editing long scores is much faster: the measure click areas are now measured in one pass instead of forcing a layout per measure. On a 1,000-measure score (cloud Linux, Chromium) an arrow-key pitch edit went from about 0.7–1.1 s to 0.35–0.5 s, and opening from about 0.9 s to 0.6 s. A 100-measure score stays around 40–70 ms.
