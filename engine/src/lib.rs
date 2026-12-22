@@ -81,6 +81,11 @@ enum Request {
     LoadScore {
         score: Score,
     },
+    /// Replaces the whole score as one undoable step (arranging, and removing
+    /// an arrangement).
+    ReplaceScore {
+        score: Score,
+    },
     ExtractPart {
         score: Score,
         part_index: usize,
@@ -422,6 +427,7 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
             )
             .map_err(|error| error.to_string())
         }
+        Request::ReplaceScore { .. } => Err("replace_score needs an engine session".to_string()),
         Request::LoadScore { score } => {
             let mut next = ScoreEngine::new();
             next.replace_score(score);
@@ -781,7 +787,14 @@ fn read_soundfont_file(path: &str, max_bytes: Option<u64>) -> Result<Vec<u8>, St
 #[derive(Default)]
 pub struct EngineSession {
     engine: Option<ScoreEngine>,
+    /// Engines from before each `ReplaceScore`, so undo can cross it.
+    replaced: Vec<ScoreEngine>,
+    /// Undone replacements, each with the score it was made from.
+    undone: Vec<(ScoreEngine, serde_json::Value)>,
 }
+
+/// Replacements that stay undoable.
+const MAX_REPLACEMENTS: usize = 20;
 
 impl EngineSession {
     pub fn new() -> Self {
@@ -803,9 +816,67 @@ impl EngineSession {
         self.respond(request)
     }
 
+    /// Handles the history that spans whole-score replacements, and passes
+    /// everything else to [`handle`].
+    fn dispatch(&mut self, request: Request) -> Result<serde_json::Value, String> {
+        match request {
+            Request::ReplaceScore { score } => {
+                let mut next = None;
+                let result = handle(Request::LoadScore { score }, &mut next)?;
+                if let Some(previous) = self.engine.take() {
+                    self.replaced.push(previous);
+                    if self.replaced.len() > MAX_REPLACEMENTS {
+                        self.replaced.remove(0);
+                    }
+                }
+                self.undone.clear();
+                self.engine = next;
+                Ok(result)
+            }
+            Request::Undo
+                if self.engine.as_ref().is_some_and(|e| !e.commands.can_undo())
+                    && !self.replaced.is_empty() =>
+            {
+                let previous = self.replaced.pop().expect("checked above");
+                let from = serde_json::to_value(&previous.score).map_err(|e| e.to_string())?;
+                if let Some(current) = self.engine.replace(previous) {
+                    self.undone.push((current, from));
+                }
+                let state = current_engine(&self.engine)?;
+                serde_json::to_value(&state.score).map_err(|error| error.to_string())
+            }
+            Request::Redo
+                if self.undone.last().is_some_and(|(_, from)| {
+                    self.engine
+                        .as_ref()
+                        .is_some_and(|e| serde_json::to_value(&e.score).is_ok_and(|v| v == *from))
+                }) =>
+            {
+                let (next, _) = self.undone.pop().expect("checked above");
+                if let Some(current) = self.engine.replace(next) {
+                    self.replaced.push(current);
+                }
+                let state = current_engine(&self.engine)?;
+                serde_json::to_value(&state.score).map_err(|error| error.to_string())
+            }
+            request => {
+                let loads = matches!(request, Request::LoadScore { .. });
+                let edits = matches!(request, Request::ApplyCommand { .. });
+                let result = handle(request, &mut self.engine)?;
+                if loads {
+                    self.replaced.clear();
+                }
+                if loads || edits {
+                    self.undone.clear();
+                }
+                Ok(result)
+            }
+        }
+    }
+
     fn respond(&mut self, request: Result<Request, serde_json::Error>) -> String {
         let response = match request {
-            Ok(request) => match handle(request, &mut self.engine) {
+            Ok(request) => match self.dispatch(request) {
                 Ok(result) => Response {
                     ok: true,
                     result: Some(result),
@@ -2156,6 +2227,36 @@ mod tests {
         let svg = render_current_adaptive(&restored.score, 900.0, 10.0, 4, true)
             .expect("undone score renders without corrupting history");
         assert!(svg.contains("<svg"));
+    }
+
+    #[test]
+    fn replacing_the_score_is_one_undo_step_that_keeps_earlier_edits() {
+        let mut session = EngineSession::new();
+        let score = parse_musicxml(FIXTURE).expect("fixture parses");
+        let mut call = |request: serde_json::Value| -> serde_json::Value {
+            let response: serde_json::Value =
+                serde_json::from_str(&session.handle_json(&request.to_string())).unwrap();
+            assert_eq!(response["ok"], true, "{response}");
+            response["result"].clone()
+        };
+        let tempo = |bpm: u16| {
+            serde_json::json!({"op": "apply_command", "label": "SetTempo",
+                "command": {"type": "set_tempo", "bpm": bpm}})
+        };
+        call(serde_json::json!({"op": "load_score", "score": score}));
+        let first = call(tempo(80));
+        let mut other = score.clone();
+        other.metadata.title = "Replaced".into();
+        let replaced = call(serde_json::json!({"op": "replace_score", "score": other}));
+        let edited = call(tempo(90));
+        let undo = serde_json::json!({"op": "undo"});
+        let redo = serde_json::json!({"op": "redo"});
+        assert_eq!(call(undo.clone()), replaced);
+        assert_eq!(call(undo.clone()), first);
+        call(undo.clone());
+        assert_eq!(call(redo.clone()), first);
+        assert_eq!(call(redo.clone()), replaced);
+        assert_eq!(call(redo), edited);
     }
 
     #[test]

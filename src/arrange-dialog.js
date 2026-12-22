@@ -20,7 +20,34 @@
     });
   }
 
-  const parseChords = (text) => String(text).split('|').map((item) => item.trim()).filter(Boolean);
+  // One entry per measure. An empty entry keeps the previous chord (a leading
+  // one takes the first chord written) so later chords stay on their measures.
+  function parseChords(text) {
+    const items = String(text).split('|').map((item) => item.trim());
+    if (items.length && !items.at(-1)) items.pop();
+    let previous = items.find(Boolean);
+    if (!previous) return [];
+    return items.map((item) => { if (item) previous = item; return previous; });
+  }
+
+  const notesOf = (score) => (score?.parts?.[0]?.staves || []).flatMap((staff) => staff.measures.flatMap((measure) => (measure.voices || []).flat()));
+
+  // Takes the generated accompaniment out of the score as it is now, so edits
+  // made after applying it stay: added staves go, and so do notes the arranger
+  // added to the melody staff.
+  function removeAccompaniment(current, source, arranged) {
+    const sourceIds = new Set(notesOf(source).map((note) => note.id));
+    const added = new Set(notesOf(arranged).map((note) => note.id).filter((id) => !sourceIds.has(id)));
+    const staffCount = source.parts[0].staves.length;
+    const result = structuredClone(current);
+    const part = result.parts[0];
+    part.staves = part.staves.slice(0, staffCount);
+    for (const staff of part.staves) {
+      for (const measure of staff.measures) measure.voices = measure.voices.map((voice) => voice.filter((note) => !added.has(note.id)));
+    }
+    if (result.spanners) result.spanners = result.spanners.filter((spanner) => [spanner.start, spanner.end].every((address) => !address || address.part !== 0 || address.staff < staffCount));
+    return result;
+  }
 
   function install({ document: page, host, getScore, preview, stop, apply, revert }) {
     const dialog = page.createElement('dialog');
@@ -82,5 +109,5 @@
     };
   }
 
-  return { chordsFromScore, parseChords, install };
+  return { chordsFromScore, parseChords, removeAccompaniment, install };
 });

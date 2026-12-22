@@ -2,6 +2,14 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.7.1 — 2026-12-23
+
+- Removing the accompaniment now takes out only what was added: melody edits made after applying it stay.
+- Applying and removing an accompaniment are single steps in Undo/Redo, and no longer clear the earlier history.
+- An empty slot in the chord list keeps the previous chord, so later chords stay on their measures.
+- The saved-notation check finds lost beams whatever the quoting and attribute order, and warns (and keeps the original file) when the check itself fails.
+- Recovering a draft, or starting from a template, no longer leaves Save pointing at another file or an old accompaniment.
+
 ## 1.7.0 — 2026-12-22
 
 - New practice button: repeats the selected measures (or the whole score), starting at 60% of the tempo and adding 10% per repeat up to full speed.
