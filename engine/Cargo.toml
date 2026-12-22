@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [dependencies]
-acorde-core = { version = "=3.3.1", path = "../acorde/crates/core" }
+acorde-core = { version = "=3.3.1", path = "../acorde/crates/core", features = ["unstable-arrangement"] }
 acorde-io = { version = "=3.3.1", path = "../acorde/crates/io", default-features = false, features = ["musicxml", "midi", "abc"] }
 acorde-layout = { version = "=3.3.1", path = "../acorde/crates/layout" }
 acorde-pdf = { version = "=3.3.1", path = "../acorde/crates/pdf", features = ["measured-print"] }

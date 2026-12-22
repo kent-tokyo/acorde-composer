@@ -66,6 +66,25 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     assert.match(pdfDownload.suggestedFilename(), /\.pdf$/);
     assert.equal(fs.readFileSync(await pdfDownload.path()).subarray(0, 4).toString(), '%PDF');
 
+    // Arrange: an accompaniment is added under a melody and can be taken back.
+    const melody = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Melody</part-name></score-part></part-list><part id="P1">${[1, 2].map((number) => `<measure number="${number}">${number === 1 ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>' : ''}${'<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>'.repeat(4)}</measure>`).join('')}</part></score-partwise>`;
+    const arranged = await context.newPage();
+    arranged.on('pageerror', (error) => errors.push(error.message));
+    await arranged.goto(`${base}/index.html`);
+    await arranged.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
+    const [melodyChooser] = await Promise.all([arranged.waitForEvent('filechooser'), arranged.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click()]);
+    await melodyChooser.setFiles({ name: 'melody.musicxml', mimeType: 'application/xml', buffer: Buffer.from(melody) });
+    await arranged.waitForSelector('#score svg [data-acorde-kind="note"]', { timeout: 30_000 });
+    const before = await arranged.locator('#score svg [data-acorde-kind="note"]').count();
+    await arranged.evaluate(() => document.querySelector('#arrange-button').click());
+    await arranged.locator('#arrange-preset').selectOption('bass-pulse');
+    await arranged.locator('#arrange-chords').fill('C | Am');
+    await arranged.locator('#arrange-apply').click();
+    await arranged.waitForFunction((count) => document.querySelectorAll('#score svg [data-acorde-kind="note"]').length > count, before, { timeout: 30_000 });
+    await arranged.evaluate(() => document.querySelector('#arrange-revert').click());
+    await arranged.waitForFunction((count) => document.querySelectorAll('#score svg [data-acorde-kind="note"]').length === count, before, { timeout: 30_000 });
+    await arranged.close();
+
     // A draft survives a tab that is closed without saving (no beforeunload).
     await page.locator('#score svg [data-acorde-kind="note"]').first().click();
     await page.keyboard.press('ArrowUp');

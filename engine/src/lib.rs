@@ -1,8 +1,10 @@
 #[cfg(test)]
 use acorde_core::PlaybackEvent;
 use acorde_core::{
-    Command, PlaybackOptions, Score, ScoreEngine, compute_playback_position, to_playback_events,
+    AccordionPresetSelection, Command, PlaybackOptions, Score, ScoreEngine,
+    compute_playback_position, to_playback_events,
 };
+use acorde_core::{accordion_preset_capabilities, arrange_accordion_preset};
 use acorde_io::{
     parse_abc_with_report, parse_midi, parse_midi_with_report, parse_musicxml,
     parse_musicxml_with_report, parse_mxl_with_report, serialize_abc_with_report, serialize_midi,
@@ -31,6 +33,14 @@ enum Request {
     InspectEngine,
     ParseMusicxml {
         xml: String,
+    },
+    ArrangementPresets,
+    /// Adds an accordion accompaniment to a one-staff melody, one chord per
+    /// measure (`C`, `F#`, `Bbm`).
+    Arrange {
+        score: Score,
+        preset: String,
+        chords: Vec<String>,
     },
     /// Vector PDF of the whole score. `data` holds the text font followed by the
     /// fallback font (the first `font_bytes` bytes are the text font).
@@ -276,6 +286,49 @@ fn compress_pdf(pdf: &[u8]) -> Result<Vec<u8>, String> {
     Ok(output)
 }
 
+fn arrange(score: &Score, preset: &str, chords: &[String]) -> Result<serde_json::Value, String> {
+    let positioned = chords
+        .iter()
+        .enumerate()
+        .map(|(measure_index, name)| {
+            let (root, kind) = name
+                .strip_suffix('m')
+                .map_or((name.as_str(), "major"), |root| (root, "minor"));
+            let mut letters = root.chars();
+            let valid = letters
+                .next()
+                .is_some_and(|step| ('A'..='G').contains(&step))
+                && matches!(letters.as_str(), "" | "#" | "b");
+            if !valid {
+                return Err(format!(
+                    "measure {}: unknown chord {name:?}",
+                    measure_index + 1
+                ));
+            }
+            Ok(serde_json::json!({
+                "measure_index": measure_index,
+                "offset_beats": 0.0,
+                "chord": { "root": root, "kind": kind, "bass": null, "degrees": [] },
+            }))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let capabilities = accordion_preset_capabilities();
+    let description = capabilities
+        .presets
+        .iter()
+        .find(|entry| entry.id == preset)
+        .ok_or_else(|| format!("unknown preset: {preset}"))?;
+    let selection: AccordionPresetSelection = serde_json::from_value(serde_json::json!({
+        "chords": positioned,
+        "alternative_chords": null,
+        "inversion": null,
+        "bass_mode": if description.requires_free_bass { "free-bass" } else { "standard-bass" },
+    }))
+    .map_err(|error| error.to_string())?;
+    let result = arrange_accordion_preset(score, selection, preset);
+    serde_json::to_value(result).map_err(|error| error.to_string())
+}
+
 fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_json::Value, String> {
     match request {
         Request::ExportPdf {
@@ -296,6 +349,14 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
                 fallback,
             )
         }
+        Request::ArrangementPresets => {
+            serde_json::to_value(accordion_preset_capabilities()).map_err(|error| error.to_string())
+        }
+        Request::Arrange {
+            score,
+            preset,
+            chords,
+        } => arrange(&score, &preset, &chords),
         Request::InspectEngine => Ok(serde_json::json!({ "ready": true })),
         Request::ParseMusicxml { xml } => {
             let score = parse_musicxml(&xml).map_err(|error| error.to_string())?;
@@ -2162,5 +2223,52 @@ mod tests {
                 .expect("valid base64");
             assert!(pdf.starts_with(b"%PDF"), "{paper}");
         }
+    }
+
+    #[test]
+    fn arranges_an_accompaniment_under_a_melody_without_changing_it() {
+        let bar = "<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>".repeat(4);
+        let xml = format!(
+            "<score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>Melody</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>{bar}</measure><measure number=\"2\">{bar}</measure></part></score-partwise>"
+        );
+        let score = parse_musicxml(&xml).expect("melody parses");
+        let presets = handle(Request::ArrangementPresets, &mut None).expect("presets");
+        for preset in presets["presets"].as_array().expect("preset list") {
+            let id = preset["id"].as_str().expect("preset id");
+            let value = handle(
+                Request::Arrange {
+                    score: score.clone(),
+                    preset: id.into(),
+                    chords: vec!["C".into(), "Am".into()],
+                },
+                &mut None,
+            )
+            .expect("arrange request");
+            assert!(id != "bass-pulse" || !value["score"].is_null(), "{value}");
+            // Waltz patterns need triple time; the rest must produce notes.
+            if value["score"].is_null() {
+                assert!(!value["diagnostics"].as_array().unwrap().is_empty(), "{id}");
+            } else {
+                assert!(
+                    !value["generated_notes"].as_array().unwrap().is_empty(),
+                    "{id}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn rejects_an_unknown_chord_name() {
+        let score = parse_musicxml(FIXTURE).expect("fixture parses");
+        let error = handle(
+            Request::Arrange {
+                score,
+                preset: "bass-pulse".into(),
+                chords: vec!["H".into()],
+            },
+            &mut None,
+        )
+        .expect_err("unknown chord");
+        assert!(error.contains("measure 1"), "{error}");
     }
 }

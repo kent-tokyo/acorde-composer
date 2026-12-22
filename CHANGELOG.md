@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.5.0 — 2026-12-22
+
+- New "Arrange" button: adds an accordion accompaniment under a one-staff melody (six patterns, one chord per measure, prefilled from chord symbols), with preview, apply and take-back. Uses Acorde's arrangement API.
+
 ## 1.4.0 — 2026-12-22
 
 - Opening a MusicXML or MXL file lists the notation that saving it would drop (for example secondary beams, kent-tokyo/acorde#733). Saving then asks first and writes a new file, leaving the original untouched.
