@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { validSummary, engineErrors, runValidatorCli } = require('./lib/result-validation.cjs');
 
 const METRICS = ['parse_ms', 'load_ms', 'render_ms', 'serialize_ms'];
 function validEngineIdentity(value) {
@@ -13,7 +14,7 @@ function validatePerformanceResults(inputPath = path.resolve('qa/performance-ben
   const input = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
   const errors = [];
   if (![1, 2].includes(input?.schemaVersion)) errors.push('schemaVersion must be 1 or 2');
-  if (input?.engine !== 'acorde@3.3.1') errors.push('engine must be pinned to acorde@1.2.0');
+  errors.push(...engineErrors(input, '3.3.1'));
   if (!Array.isArray(input?.profiles) || input.profiles.length === 0) errors.push('profiles must be non-empty');
   if (input?.schemaVersion === 2 && !validEngineIdentity(input.engine_identity)) errors.push('engine identity is invalid');
   if (input?.schemaVersion === 2 && !validEnvironment(input.environment)) errors.push('environment is invalid');
@@ -29,8 +30,7 @@ function validatePerformanceResults(inputPath = path.resolve('qa/performance-ben
     if (!Number.isInteger(profile.iterations) || profile.iterations < 3) errors.push(`iterations is invalid: ${profile.id}`);
     if (input?.schemaVersion === 2 && JSON.stringify(profile.engine_identity) !== JSON.stringify(input.engine_identity)) errors.push(`engine identity mismatch: ${profile.id}`);
     for (const metric of METRICS) {
-      const values = profile[metric];
-      if (!values || typeof values !== 'object' || !['p50', 'p95', 'max'].every((key) => Number.isFinite(values[key]) && values[key] >= 0)) {
+      if (!validSummary(profile[metric])) {
         errors.push(`${metric} summary is invalid: ${profile.id}`);
       }
     }
@@ -40,15 +40,6 @@ function validatePerformanceResults(inputPath = path.resolve('qa/performance-ben
   return { valid: errors.length === 0, profileCount: Array.isArray(input?.profiles) ? input.profiles.length : 0, errors };
 }
 
-if (require.main === module) {
-  try {
-    const result = validatePerformanceResults(path.resolve(process.argv[2] || 'qa/performance-benchmark-results.json'));
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-    if (!result.valid) process.exitCode = 1;
-  } catch (error) {
-    process.stderr.write(`performance results validation failed: ${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
+if (require.main === module) runValidatorCli('performance results', 'qa/performance-benchmark-results.json', validatePerformanceResults);
 
 module.exports = { validatePerformanceResults, METRICS, validEngineIdentity, validEnvironment };
