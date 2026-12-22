@@ -1,19 +1,19 @@
 {
   "schemaVersion": 2,
-  "engine": "acorde@1.2.0",
+  "engine": "acorde@3.3.1",
   "engine_identity": {
     "schemaVersion": 1,
     "product": "Acorde Composer",
-    "commit": "22b897bd32ba70bca92e39b0de348748b545ed20",
+    "commit": "8b83f1626a06fb14eaa3f4ef7e6c31707586425f",
     "clean": true,
     "binary": "build/engine/acorde-composer-engine",
-    "sha256": "088532003724fac30377766661e0952c66b59425814e1c9be448e428ade734aa"
+    "sha256": "aa959f34132cc9c932cc039daf7b147cf94778c96ff4e3e65d9184197b0b45ee"
   },
   "environment": {
-    "platform": "darwin",
-    "arch": "arm64",
-    "os_release": "25.5.0",
-    "node": "v24.5.0"
+    "platform": "linux",
+    "arch": "x64",
+    "os_release": "6.18.44-fc-v4990",
+    "node": "v22.24.0"
   },
   "profiles": [
     {
@@ -23,39 +23,39 @@
       "engine_identity": {
         "schemaVersion": 1,
         "product": "Acorde Composer",
-        "commit": "22b897bd32ba70bca92e39b0de348748b545ed20",
+        "commit": "8b83f1626a06fb14eaa3f4ef7e6c31707586425f",
         "clean": true,
         "binary": "build/engine/acorde-composer-engine",
-        "sha256": "088532003724fac30377766661e0952c66b59425814e1c9be448e428ade734aa"
+        "sha256": "aa959f34132cc9c932cc039daf7b147cf94778c96ff4e3e65d9184197b0b45ee"
       },
       "parse_ms": {
-        "p50": 0.196,
-        "p95": 413.691,
-        "max": 413.691
+        "p50": 0.214,
+        "p95": 2.718,
+        "max": 2.718
       },
       "load_ms": {
-        "p50": 0.216,
-        "p95": 0.779,
-        "max": 0.779
+        "p50": 0.22,
+        "p95": 0.56,
+        "max": 0.56
       },
       "render_ms": {
-        "p50": 0.168,
-        "p95": 0.631,
-        "max": 0.631
+        "p50": 0.174,
+        "p95": 0.623,
+        "max": 0.623
       },
       "serialize_ms": {
-        "p50": 0.132,
-        "p95": 0.595,
-        "max": 0.595
+        "p50": 0.138,
+        "p95": 1.021,
+        "max": 1.021
       },
       "harness_memory": {
-        "rss_before_bytes": 51904512,
-        "rss_after_bytes": 54296576,
-        "rss_delta_bytes": 2392064
+        "rss_before_bytes": 51023872,
+        "rss_after_bytes": 43569152,
+        "rss_delta_bytes": -7454720
       },
       "harness_cpu": {
-        "user_us": 10697,
-        "system_us": 1641
+        "user_us": 5712,
+        "system_us": 4769
       }
     },
     {
@@ -65,39 +65,39 @@
       "engine_identity": {
         "schemaVersion": 1,
         "product": "Acorde Composer",
-        "commit": "22b897bd32ba70bca92e39b0de348748b545ed20",
+        "commit": "8b83f1626a06fb14eaa3f4ef7e6c31707586425f",
         "clean": true,
         "binary": "build/engine/acorde-composer-engine",
-        "sha256": "088532003724fac30377766661e0952c66b59425814e1c9be448e428ade734aa"
+        "sha256": "aa959f34132cc9c932cc039daf7b147cf94778c96ff4e3e65d9184197b0b45ee"
       },
       "parse_ms": {
-        "p50": 1.915,
-        "p95": 3.145,
-        "max": 3.145
+        "p50": 6.326,
+        "p95": 10.797,
+        "max": 10.797
       },
       "load_ms": {
-        "p50": 2.366,
-        "p95": 3.602,
-        "max": 3.602
+        "p50": 9.801,
+        "p95": 11.245,
+        "max": 11.245
       },
       "render_ms": {
-        "p50": 1.245,
-        "p95": 1.821,
-        "max": 1.821
+        "p50": 4.48,
+        "p95": 6.74,
+        "max": 6.74
       },
       "serialize_ms": {
-        "p50": 1.241,
-        "p95": 1.659,
-        "max": 1.659
+        "p50": 4.244,
+        "p95": 4.85,
+        "max": 4.85
       },
       "harness_memory": {
-        "rss_before_bytes": 52068352,
-        "rss_after_bytes": 74612736,
-        "rss_delta_bytes": 22544384
+        "rss_before_bytes": 51118080,
+        "rss_after_bytes": 62865408,
+        "rss_delta_bytes": 11747328
       },
       "harness_cpu": {
-        "user_us": 57441,
-        "system_us": 9441
+        "user_us": 153994,
+        "system_us": 37064
       }
     },
     {
@@ -107,39 +107,39 @@
       "engine_identity": {
         "schemaVersion": 1,
         "product": "Acorde Composer",
-        "commit": "22b897bd32ba70bca92e39b0de348748b545ed20",
+        "commit": "8b83f1626a06fb14eaa3f4ef7e6c31707586425f",
         "clean": true,
         "binary": "build/engine/acorde-composer-engine",
-        "sha256": "088532003724fac30377766661e0952c66b59425814e1c9be448e428ade734aa"
+        "sha256": "aa959f34132cc9c932cc039daf7b147cf94778c96ff4e3e65d9184197b0b45ee"
       },
       "parse_ms": {
-        "p50": 19.549,
-        "p95": 22.477,
-        "max": 22.477
+        "p50": 69.75,
+        "p95": 98.366,
+        "max": 98.366
       },
       "load_ms": {
-        "p50": 24.431,
-        "p95": 26.576,
-        "max": 26.576
+        "p50": 98.352,
+        "p95": 130.509,
+        "max": 130.509
       },
       "render_ms": {
-        "p50": 12.593,
-        "p95": 14.106,
-        "max": 14.106
+        "p50": 47.25,
+        "p95": 69.26,
+        "max": 69.26
       },
       "serialize_ms": {
-        "p50": 12.819,
-        "p95": 15.419,
-        "max": 15.419
+        "p50": 44.096,
+        "p95": 61.429,
+        "max": 61.429
       },
       "harness_memory": {
-        "rss_before_bytes": 52592640,
-        "rss_after_bytes": 228327424,
-        "rss_delta_bytes": 175734784
+        "rss_before_bytes": 51417088,
+        "rss_after_bytes": 122589184,
+        "rss_delta_bytes": 71172096
       },
       "harness_cpu": {
-        "user_us": 518697,
-        "system_us": 83353
+        "user_us": 1307480,
+        "system_us": 417429
       }
     },
     {
@@ -149,39 +149,39 @@
       "engine_identity": {
         "schemaVersion": 1,
         "product": "Acorde Composer",
-        "commit": "22b897bd32ba70bca92e39b0de348748b545ed20",
+        "commit": "8b83f1626a06fb14eaa3f4ef7e6c31707586425f",
         "clean": true,
         "binary": "build/engine/acorde-composer-engine",
-        "sha256": "088532003724fac30377766661e0952c66b59425814e1c9be448e428ade734aa"
+        "sha256": "aa959f34132cc9c932cc039daf7b147cf94778c96ff4e3e65d9184197b0b45ee"
       },
       "parse_ms": {
-        "p50": 197.892,
-        "p95": 228.848,
-        "max": 228.848
+        "p50": 1101.866,
+        "p95": 1377.54,
+        "max": 1377.54
       },
       "load_ms": {
-        "p50": 251.97,
-        "p95": 275.306,
-        "max": 275.306
+        "p50": 1145.407,
+        "p95": 1422.326,
+        "max": 1422.326
       },
       "render_ms": {
-        "p50": 158.181,
-        "p95": 162.414,
-        "max": 162.414
+        "p50": 1208.471,
+        "p95": 1661.155,
+        "max": 1661.155
       },
       "serialize_ms": {
-        "p50": 139.123,
-        "p95": 148.653,
-        "max": 148.653
+        "p50": 513.61,
+        "p95": 609.886,
+        "max": 609.886
       },
       "harness_memory": {
-        "rss_before_bytes": 58933248,
-        "rss_after_bytes": 443957248,
-        "rss_delta_bytes": 385024000
+        "rss_before_bytes": 53837824,
+        "rss_after_bytes": 473948160,
+        "rss_delta_bytes": 420110336
       },
       "harness_cpu": {
-        "user_us": 5519581,
-        "system_us": 798004
+        "user_us": 14990601,
+        "system_us": 5063043
       }
     }
   ]

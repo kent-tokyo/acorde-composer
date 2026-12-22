@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.1.0 — 2026-12-22
+
+- Updated Acorde from v2.0.0 to v3.3.1 (engine, browser engine WASM and the Playground WASM). Scores of 10,000 measures now render and export in the engine.
+- CI round-trips six public-domain scores through the engine and fails if pitches, note values, slurs, ties, lyrics or primary beams are lost. Secondary beams and some arpeggio marks are still lost in Acorde (kent-tokyo/acorde#733, #734, #735).
+
 ## 1.0.0 — 2026-12-12
 
 - Acorde Composer is published at https://kent-tokyo.github.io/acorde-composer/app/ and can be installed as an app (PWA). After the first visit it starts offline, and an installed app can open `.musicxml`, `.mxl`, `.mid` and `.abc` files from the OS.

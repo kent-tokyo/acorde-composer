@@ -12,3 +12,4 @@ ROADMAP.archive.md
 engine-wasm/target/
 src/engine/pkg/
 src/host/dist/
+browser-analysis-wasm/target/
