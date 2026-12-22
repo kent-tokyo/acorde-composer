@@ -1469,6 +1469,22 @@ export class ScoreSynth {
         wasm.__wbg_scoresynth_free(ptr, 0);
     }
     /**
+     * Seconds per beat of the first measure at playback rate 1.
+     * @returns {number}
+     */
+    count_in_beat_secs() {
+        const ret = wasm.scoresynth_count_in_beat_secs(this.__wbg_ptr);
+        return ret;
+    }
+    /**
+     * Beats in the first measure, for a count-in.
+     * @returns {number}
+     */
+    count_in_beats() {
+        const ret = wasm.scoresynth_count_in_beats(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * Total length in seconds, including a one-second release tail.
      * @returns {number}
      */
@@ -1549,11 +1565,48 @@ export class ScoreSynth {
         wasm.scoresynth_seek_secs(this.__wbg_ptr, seconds);
     }
     /**
+     * Start the range (or the whole score) again when it ends.
+     * @param {boolean} looping
+     */
+    set_looping(looping) {
+        wasm.scoresynth_set_looping(this.__wbg_ptr, looping);
+    }
+    /**
      * Master volume; 1.0 is the default.
      * @param {number} volume
      */
     set_master_volume(volume) {
         wasm.scoresynth_set_master_volume(this.__wbg_ptr, volume);
+    }
+    /**
+     * Set the gain of metronome clicks (enabled with the `metronome` option).
+     * @param {number} gain
+     */
+    set_metronome_gain(gain) {
+        wasm.scoresynth_set_metronome_gain(this.__wbg_ptr, gain);
+    }
+    /**
+     * Set the velocity gain of one part, by part index; 0 mutes it.
+     * @param {number} part
+     * @param {number} gain
+     */
+    set_part_gain(part, gain) {
+        wasm.scoresynth_set_part_gain(this.__wbg_ptr, part, gain);
+    }
+    /**
+     * Play only `start_secs..end_secs`; `end_secs <= start_secs` restores the whole score.
+     * @param {number} start_secs
+     * @param {number} end_secs
+     */
+    set_range_secs(start_secs, end_secs) {
+        wasm.scoresynth_set_range_secs(this.__wbg_ptr, start_secs, end_secs);
+    }
+    /**
+     * Set the playback speed, 0.25–4 (1.0 is the written tempo). Pitch does not change.
+     * @param {number} rate
+     */
+    set_rate(rate) {
+        wasm.scoresynth_set_rate(this.__wbg_ptr, rate);
     }
     /**
      * Note addresses (`part:staff:measure:voice:note`) sounding at `seconds`, as a JSON array,
@@ -9445,6 +9498,43 @@ export function to_playback_events_shared_unisons(score_json, options_json) {
             throw e;
         }
         const ret = wasm.to_playback_events_shared_unisons(ptr0, len0, ptr1, len1);
+        var ptr3 = ret[0];
+        var len3 = ret[1];
+        if (ret[3]) {
+            ptr3 = 0; len3 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred4_0 = ptr3;
+        deferred4_1 = len3;
+        return getStringFromWasm0(ptr3, len3);
+    } finally {
+        wasm.__wbindgen_free(deferred4_0, deferred4_1, 1);
+    }
+}
+
+/**
+ * Playback as the JSON `@tonejs/midi` reads with `Midi.fromJSON`, one track per part,
+ * channel and program. `options_json` is partial `PlaybackOptions` JSON.
+ * @param {string} score_json
+ * @param {string} options_json
+ * @returns {string}
+ */
+export function to_tone_midi_json(score_json, options_json) {
+    let deferred4_0;
+    let deferred4_1;
+    try {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(score_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(options_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.to_tone_midi_json(ptr0, len0, ptr1, len1);
         var ptr3 = ret[0];
         var len3 = ret[1];
         if (ret[3]) {

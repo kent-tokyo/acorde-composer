@@ -14,7 +14,7 @@ import { createMenuBar, showContextMenu } from './menu.js';
 const { assertScoreSize, assertEngineRequestSize } = require('../../lib/limits.cjs');
 const { inspectSoundfontAsset } = require('../../lib/soundfont-asset.cjs');
 const { buildNewScoreXml } = require('../../lib/templates.cjs');
-const { notationLosses, uncheckedLoss } = require('../../lib/fidelity.cjs');
+const { contentChanges, notationLosses, uncheckedLoss } = require('../../lib/fidelity.cjs');
 const { addComposerImportWarnings } = require('../../lib/import-diagnostics.cjs');
 const { assertCommand, normalizeCommandForEngine } = require('../../lib/command-schema.cjs');
 const { assessOmrProposal, createOmrReviewQueue, findOmrItemAtPoint, normalizeOmrRunResult, transitionOmrItem } = require('../../lib/omr-boundary.cjs');
@@ -113,7 +113,8 @@ function installBrowserHost() {
     if (isMusicXml || extension === '.mxl') {
       try {
         const source = isMusicXml ? content : await musicXmlFromMxl(bytes);
-        losses = notationLosses(source, await call({ op: 'serialize_musicxml', score }));
+        const written = await call({ op: 'serialize_musicxml', score });
+        losses = [...notationLosses(source, written), ...contentChanges(source, written)];
         report = { ...report, diagnostics: [...losses, ...(report.diagnostics || [])] };
       } catch (error) {
         console.warn(`[acorde] could not compare the saved form: ${error?.message || error}`);

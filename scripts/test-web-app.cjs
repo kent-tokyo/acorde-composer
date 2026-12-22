@@ -108,13 +108,13 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await reopened.waitForSelector('#score svg [data-acorde-kind="note"]', { timeout: 30_000 });
     assert.equal(await reopened.locator('#file-name').textContent(), 'Recovered draft');
 
-    // A compressed score with secondary beams reports what saving would drop and asks first.
+    // A compressed score reports what saving would change and asks first.
     await reopened.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
     await reopened.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click();
     // The recovered draft is unsaved, so Composer asks before replacing it.
     const [mxlChooser] = await Promise.all([reopened.waitForEvent('filechooser'), reopened.locator('dialog[open] button', { hasText: 'Continue' }).click()]);
     await mxlChooser.setFiles(path.join(root, 'acorde/tests/fixtures/openscore_lieder_brahms_gestillte_sehnsucht.mxl'));
-    await reopened.waitForFunction(() => /secondary beams would not be written back/.test(document.querySelector('#diagnostics')?.textContent || ''), null, { timeout: 30_000 });
+    await reopened.waitForFunction(() => /dynamics or hairpins would be written back differently/.test(document.querySelector('#diagnostics')?.textContent || ''), null, { timeout: 30_000 });
     await reopened.evaluate(() => document.querySelector('#save-button').click());
     await reopened.locator('dialog[open]', { hasText: '失われる記譜' }).waitFor({ timeout: 10_000 });
 

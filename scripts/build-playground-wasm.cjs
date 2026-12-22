@@ -6,13 +6,11 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const output = path.resolve(root, 'src/playground/acorde-wasm');
 const acordeCheckout = path.join(root, 'acorde');
-if (!fs.existsSync(path.join(acordeCheckout, 'crates/wasm/Cargo.toml'))) {
-  throw new Error('Acorde v3.3.1 checkout is required at ./acorde (git clone --branch v3.3.1).');
-}
-const tag = spawnSync('git', ['rev-parse', 'v3.3.1^{commit}'], { cwd: acordeCheckout, encoding: 'utf8' });
+// 3.4.0 is not tagged yet, so the release commit is pinned (same as ci.yml).
+const PINNED = '997bd858151fd74916085b2ae04d4019276d7c05';
 const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: acordeCheckout, encoding: 'utf8' });
-if (tag.status !== 0 || head.status !== 0 || tag.stdout.trim() !== head.stdout.trim()) {
-  throw new Error('Acorde checkout at ./acorde must be at the v3.3.1 tag.');
+if (head.status !== 0 || head.stdout.trim() !== PINNED) {
+  throw new Error(`An Acorde checkout at ./acorde on commit ${PINNED} is required.`);
 }
 for (const [source, destination, outName] of [
   [path.resolve(root, 'acorde/crates/wasm'), output, null],
