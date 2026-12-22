@@ -8,15 +8,28 @@
 })(typeof globalThis === 'object' ? globalThis : this, function arrangeFactory() {
   'use strict';
 
-  // One chord per measure: the first chord symbol written in that measure,
-  // otherwise the previous measure's chord.
+  // Chord kind -> the suffix the engine reads back (see engine/src/lib.rs).
+  const SUFFIXES = Object.freeze({
+    major: '', minor: 'm', dominant: '7', 'major-seventh': 'maj7', 'minor-seventh': 'm7',
+    diminished: 'dim', 'diminished-seventh': 'dim7', 'half-diminished': 'm7b5', augmented: 'aug',
+    'suspended-second': 'sus2', 'suspended-fourth': 'sus4', 'major-add9': 'add9', 'minor-add9': 'madd9',
+    'major-sixth': '6', 'minor-sixth': 'm6', 'dominant-ninth': '9', 'major-ninth': 'maj9', 'minor-ninth': 'm9',
+  });
+
+  // A kind without a suffix is shown as it is, so the engine rejects it
+  // instead of the chord being silently played as a plain triad.
+  const chordName = (symbol) => `${symbol.root}${SUFFIXES[symbol.kind] ?? `(${symbol.kind})`}${symbol.bass ? `/${symbol.bass}` : ''}`;
+
+  // One entry per measure: the chord symbols written in it (space separated),
+  // otherwise the previous measure's last chord.
   function chordsFromScore(score) {
     const measures = score?.parts?.[0]?.staves?.[0]?.measures || [];
     let previous = 'C';
     return measures.map((measure) => {
-      const symbol = (measure.voices || []).flat().find((note) => note?.chord_symbol)?.chord_symbol;
-      if (symbol) previous = `${symbol.root}${/^minor/.test(symbol.kind) ? 'm' : ''}`;
-      return previous;
+      const names = (measure.voices || []).flat().filter((note) => note?.chord_symbol).map((note) => chordName(note.chord_symbol));
+      if (!names.length) return previous;
+      previous = names.at(-1);
+      return names.join(' ');
     });
   }
 
@@ -27,7 +40,11 @@
     if (items.length && !items.at(-1)) items.pop();
     let previous = items.find(Boolean);
     if (!previous) return [];
-    return items.map((item) => { if (item) previous = item; return previous; });
+    return items.map((item) => {
+      if (!item) return previous;
+      previous = item.split(/\s+/).at(-1);
+      return item;
+    });
   }
 
   const notesOf = (score) => (score?.parts?.[0]?.staves || []).flatMap((staff) => staff.measures.flatMap((measure) => (measure.voices || []).flat()));
@@ -57,11 +74,14 @@
       <h2 id="arrange-title">アコーディオン伴奏を作る</h2>
       <p>1段の旋律の下に伴奏を加えます。旋律は変わりません。</p>
       <label>伴奏の型 <select id="arrange-preset"></select></label>
-      <label>コード（小節ごとに | で区切る）<textarea id="arrange-chords" rows="3"></textarea></label>
+      <label>コード（小節は | で区切り、小節内の複数コードは空白で区切る。例: C G7 | Am7 | C/E）<textarea id="arrange-chords" rows="3"></textarea></label>
+      <label class="check-row"><input type="checkbox" id="arrange-simplify"> 弾けないコードは近い和音に置き換える</label>
       <p id="arrange-status" role="status"></p>
+      <ol id="arrange-candidates" aria-label="聴き比べる候補"></ol>
       <div class="dialog-actions">
         <button type="button" id="arrange-preview" class="quiet">試聴</button>
         <button type="button" id="arrange-stop" class="quiet">停止</button>
+        <button type="button" id="arrange-keep" class="quiet">候補に残す</button>
         <button value="cancel" class="quiet">閉じる</button>
         <button type="button" id="arrange-apply" class="primary">適用</button>
       </div></form>`;
@@ -78,17 +98,45 @@
     undo.addEventListener('click', async () => { undo.classList.add('hidden'); await revert(); });
 
     async function candidate() {
-      const result = await host.arrangeScore({ score: getScore(), preset: field('preset').value, chords: parseChords(field('chords').value) });
+      const result = await host.arrangeScore({ score: getScore(), preset: field('preset').value, chords: parseChords(field('chords').value), simplify: field('simplify').checked });
       if (!result.score) throw new Error((result.diagnostics || []).map((item) => item.message || item.code).join(' / ') || '伴奏を作れませんでした');
       return result;
     }
+    const replaced = (result) => (result.simplified || []).map((item) => `${item.measure}小節 ${item.from}→${item.to}`).join('、');
+    const summary = (result, text) => status(replaced(result) ? `${text}。置き換え: ${replaced(result)}` : text);
+    const explain = (error) => String(error.message || error).replace(/^.*chords-need-simplifying: /, 'この型で弾けないコードがあります（下のチェックで置き換えできます）: ');
     const run = (action) => async () => {
       stop();
       status('作成中…');
-      try { await action(await candidate()); } catch (error) { status(error.message || String(error)); }
+      try { await action(await candidate()); } catch (error) { status(explain(error)); }
     };
-    field('preview').addEventListener('click', run(async (result) => { await preview(result.score); status(`${result.generated_notes.length}音を追加して再生中`); }));
-    field('apply').addEventListener('click', run(async (result) => { await apply(result.score); undo.classList.remove('hidden'); dialog.close(); }));
+    const play = async (result) => { await preview(result.score); summary(result, `${result.generated_notes.length}音を追加して再生中`); };
+    const accept = async (result) => { await apply(result.score); undo.classList.remove('hidden'); dialog.close(); };
+
+    // Up to three arrangements kept side by side to compare by ear.
+    let kept = [];
+    const button = (label, action) => {
+      const item = page.createElement('button');
+      item.type = 'button';
+      item.className = 'quiet';
+      item.textContent = label;
+      item.addEventListener('click', async () => { stop(); try { await action(); } catch (error) { status(explain(error)); } });
+      return item;
+    };
+    const showKept = () => field('candidates').replaceChildren(...kept.map(({ label, result }) => {
+      const row = page.createElement('li');
+      row.append(label, ' ', button('聴く', () => play(result)), ' ', button('これを適用', () => accept(result)));
+      return row;
+    }));
+
+    field('preview').addEventListener('click', run(play));
+    field('apply').addEventListener('click', run(accept));
+    field('keep').addEventListener('click', run(async (result) => {
+      const option = field('preset').selectedOptions[0];
+      kept = [...kept, { label: `${option?.textContent || field('preset').value}：${field('chords').value}`, result }].slice(-3);
+      showKept();
+      summary(result, '候補に残しました');
+    }));
     field('stop').addEventListener('click', () => { stop(); status(''); });
     dialog.addEventListener('close', () => stop());
 
@@ -101,6 +149,9 @@
         }
         field('chords').value = chordsFromScore(getScore()).join(' | ');
         status('');
+        // Candidates were made from the score as it was; it may have changed.
+        kept = [];
+        showKept();
         dialog.showModal();
         return true;
       },
@@ -109,5 +160,5 @@
     };
   }
 
-  return { chordsFromScore, parseChords, removeAccompaniment, install };
+  return { chordName, chordsFromScore, parseChords, removeAccompaniment, install };
 });
