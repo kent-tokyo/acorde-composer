@@ -26,6 +26,9 @@ const { buildApplicationMenuTemplate, normalizeMenuLanguage } = require('../../l
 const { buildScoreContextMenuTemplate } = require('../../lib/score-context-menu.cjs');
 const { normalizeShortcutOverrides } = require('../command-registry.js');
 
+const PDF_FILTERS = [{ name: 'PDF', extensions: ['pdf'], mime: 'application/pdf' }];
+// Embedded in exported PDFs: Latin text first, Japanese as the fallback.
+const PDF_FONTS = ['NotoSans-Regular.ttf', 'NotoSansJP-Regular.ttf'];
 const SCORE_FILTERS = [{ name: 'Music score', extensions: ['musicxml', 'xml', 'mxl', 'mid', 'midi', 'abc'] }];
 const MUSICXML_FILTERS = [{ name: 'MusicXML score', extensions: ['musicxml', 'xml'], mime: 'application/vnd.recordare.musicxml+xml' }];
 const MIDI_FILTERS = [{ name: 'MIDI', extensions: ['mid'], mime: 'audio/midi' }];
@@ -64,6 +67,13 @@ function installBrowserHost() {
   let lastPointer = { x: 0, y: 0 };
   document.addEventListener('pointerdown', (event) => { lastPointer = { x: event.clientX, y: event.clientY }; }, true);
   document.addEventListener('contextmenu', (event) => { lastPointer = { x: event.clientX, y: event.clientY }; }, true);
+
+  let loadedFonts = null;
+  const pdfFonts = () => (loadedFonts ||= Promise.all(PDF_FONTS.map(async (name) => {
+    const response = await fetch(new URL(`../../fonts/${name}`, scriptUrl));
+    if (!response.ok) throw new Error(`could not load the PDF font ${name}`);
+    return new Uint8Array(await response.arrayBuffer());
+  })).catch((error) => { loadedFonts = null; throw error; }));
 
   async function renderMenu() {
     const recentFiles = (await readRecentFiles()).map(({ name, openedAt }) => ({ name, path: name, openedAt }));
@@ -190,8 +200,15 @@ function installBrowserHost() {
       const content = serializeSupportBundle({ version: VERSION, platform: `browser-${platform}`, diagnostics, releaseQa });
       return (await saveFile({ suggestedName: suggestedName || 'acorde-support-bundle.json', data: content, mime: 'application/json', filters: [{ name: 'JSON', extensions: ['json'], mime: 'application/json' }] }))?.name ?? null;
     },
-    // The browser print dialog offers "Save as PDF"; page size and margins come from print CSS.
-    savePdf: async () => { window.print(); return null; },
+    savePdf: async ({ score, suggestedName, pageSize = 'A4', landscape = false, margin = 0.4 } = {}) => {
+      const [font, fallback] = await pdfFonts();
+      const data = new Uint8Array(font.length + fallback.length);
+      data.set(font);
+      data.set(fallback, font.length);
+      const result = await call({ op: 'export_pdf', score, paper: pageSize.toLowerCase(), landscape, margin_mm: margin * 25.4, font_bytes: font.length }, data);
+      const pdf = Uint8Array.from(atob(result.pdf_base64), (character) => character.charCodeAt(0));
+      return (await saveFile({ suggestedName: suggestedName || 'score.pdf', data: pdf, mime: 'application/pdf', filters: PDF_FILTERS }))?.name ?? null;
+    },
     serializeMusicxml: (score) => call({ op: 'serialize_musicxml', score }),
     renderSvg: (score, width, options = {}) => call({ op: 'render_svg', score, width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive }),
     renderSvgMetadata: (score, width, options = {}) => call({ op: 'render_svg_metadata', score, width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive }),

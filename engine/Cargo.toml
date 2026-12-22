@@ -8,7 +8,10 @@ publish = false
 acorde-core = { version = "=3.3.1", path = "../acorde/crates/core" }
 acorde-io = { version = "=3.3.1", path = "../acorde/crates/io", default-features = false, features = ["musicxml", "midi", "abc"] }
 acorde-layout = { version = "=3.3.1", path = "../acorde/crates/layout" }
-acorde-render-svg = { version = "=3.3.1", path = "../acorde/crates/render-svg" }
+acorde-pdf = { version = "=3.3.1", path = "../acorde/crates/pdf", features = ["measured-print"] }
+acorde-render-svg = { version = "=3.3.1", path = "../acorde/crates/render-svg", features = ["font-metrics"] }
+base64 = "0.22"
+lopdf = { version = "0.48", default-features = false }
 acorde-soundfont = { version = "=3.3.1", path = "../acorde/crates/soundfont", features = ["sf3-vorbis"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

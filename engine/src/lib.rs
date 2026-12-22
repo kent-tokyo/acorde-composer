@@ -8,8 +8,11 @@ use acorde_io::{
     parse_musicxml_with_report, parse_mxl_with_report, serialize_abc_with_report, serialize_midi,
     serialize_midi_with_report, serialize_musicxml, serialize_musicxml_with_report,
 };
-use acorde_layout::{LayoutConfig, compute_layout};
-use acorde_render_svg::{SvgRenderOptions, render_svg, render_svg_metadata};
+use acorde_layout::{LayoutConfig, PageOrientation, PaperSize, PrintConfig, compute_layout};
+use acorde_pdf::export_print_layout_pdf;
+use acorde_render_svg::{
+    SvgRenderOptions, engrave_print_pages_with_fallback_fonts, render_svg, render_svg_metadata,
+};
 #[cfg(test)]
 use acorde_soundfont::{
     DecodedSample, SampleAction, SampleDecoder, SampleRegion, SampleRenderer, SoundFontPresetZone,
@@ -19,6 +22,7 @@ use acorde_soundfont::{
     decode_sf2_pcm16, decode_sf3_vorbis, load as load_soundfont, load_materialized,
     select_preset_zones,
 };
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Deserialize)]
@@ -27,6 +31,18 @@ enum Request {
     InspectEngine,
     ParseMusicxml {
         xml: String,
+    },
+    /// Vector PDF of the whole score. `data` holds the text font followed by the
+    /// fallback font (the first `font_bytes` bytes are the text font).
+    ExportPdf {
+        score: Score,
+        paper: String,
+        #[serde(default)]
+        landscape: bool,
+        margin_mm: f32,
+        font_bytes: usize,
+        #[serde(default)]
+        data: Vec<u8>,
     },
     ParseAbcReport {
         text: String,
@@ -191,8 +207,95 @@ fn render_current_adaptive(
     Err(last_width_error.unwrap_or_else(|| "adaptive score rendering failed".into()))
 }
 
+fn print_config(paper: &str, landscape: bool, margin_mm: f32) -> Result<PrintConfig, String> {
+    if !(0.0..=50.0).contains(&margin_mm) {
+        return Err("margin must be between 0 and 50 mm".into());
+    }
+    let mut config = PrintConfig::default();
+    config.paper_size = match paper {
+        "a4" => PaperSize::A4,
+        "a3" => PaperSize::Custom {
+            width_mm: 297.0,
+            height_mm: 420.0,
+        },
+        "a5" => PaperSize::Custom {
+            width_mm: 148.0,
+            height_mm: 210.0,
+        },
+        "letter" => PaperSize::Letter,
+        _ => return Err(format!("unsupported paper size: {paper}")),
+    };
+    if landscape {
+        config.orientation = PageOrientation::Landscape;
+    }
+    config.margin_top_mm = margin_mm;
+    config.margin_right_mm = margin_mm;
+    config.margin_bottom_mm = margin_mm;
+    config.margin_left_mm = margin_mm;
+    Ok(config)
+}
+
+fn export_pdf(
+    score: &Score,
+    mut config: PrintConfig,
+    font: &[u8],
+    fallback: &[u8],
+) -> Result<serde_json::Value, String> {
+    let fallbacks: &[&[u8]] = if fallback.is_empty() {
+        &[]
+    } else {
+        &[fallback]
+    };
+    // Acorde rejects a page whose margins cannot hold the title block or the part
+    // labels, so narrow margins are widened just enough for them.
+    let extra_title_lines = [&score.metadata.title, &score.metadata.movement_title]
+        .iter()
+        .map(|text| text.lines().count().saturating_sub(1))
+        .sum::<usize>() as f32;
+    config.margin_top_mm = config.margin_top_mm.max(16.0 + 6.0 * extra_title_lines);
+    config.margin_left_mm = config.margin_left_mm.max(8.0);
+    let printed = engrave_print_pages_with_fallback_fonts(score, &config, font, fallbacks)
+        .map_err(|error| error.to_string())?;
+    let pdf = export_print_layout_pdf(&printed.layout, &printed.pages, font)
+        .map_err(|error| error.to_string())?;
+    let pdf = compress_pdf(&pdf)?;
+    Ok(serde_json::json!({
+        "pages": printed.pages.len(),
+        "pdf_base64": base64::engine::general_purpose::STANDARD.encode(pdf),
+    }))
+}
+
+/// The PDF backend writes page content uncompressed (about 2 MB a page).
+fn compress_pdf(pdf: &[u8]) -> Result<Vec<u8>, String> {
+    let mut document = lopdf::Document::load_mem(pdf).map_err(|error| error.to_string())?;
+    document.compress();
+    let mut output = Vec::new();
+    document
+        .save_to(&mut output)
+        .map_err(|error| error.to_string())?;
+    Ok(output)
+}
+
 fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_json::Value, String> {
     match request {
+        Request::ExportPdf {
+            score,
+            paper,
+            landscape,
+            margin_mm,
+            font_bytes,
+            data,
+        } => {
+            let (font, fallback) = data
+                .split_at_checked(font_bytes)
+                .ok_or("font data is shorter than font_bytes")?;
+            export_pdf(
+                &score,
+                print_config(&paper, landscape, margin_mm)?,
+                font,
+                fallback,
+            )
+        }
         Request::InspectEngine => Ok(serde_json::json!({ "ready": true })),
         Request::ParseMusicxml { xml } => {
             let score = parse_musicxml(&xml).map_err(|error| error.to_string())?;
@@ -675,6 +778,21 @@ fn attach_bytes(request: Request, bytes: Vec<u8>) -> Result<Request, String> {
         Request::ParseMxlReport { data } if data.is_empty() => {
             Ok(Request::ParseMxlReport { data: bytes })
         }
+        Request::ExportPdf {
+            score,
+            paper,
+            landscape,
+            margin_mm,
+            font_bytes,
+            data,
+        } if data.is_empty() => Ok(Request::ExportPdf {
+            score,
+            paper,
+            landscape,
+            margin_mm,
+            font_bytes,
+            data: bytes,
+        }),
         Request::DecodeSoundfontSample {
             format,
             data,
@@ -2017,5 +2135,32 @@ mod tests {
         .unwrap();
         assert_eq!(response["ok"], false);
         assert!(response["error"].as_str().unwrap().contains("conflicts"));
+    }
+
+    #[test]
+    fn exports_every_paper_size_as_a_pdf_with_japanese_text() {
+        let text = include_bytes!("../../src/fonts/NotoSans-Regular.ttf");
+        let fallback = include_bytes!("../../src/fonts/NotoSansJP-Regular.ttf");
+        let mut score = parse_musicxml(FIXTURE).expect("fixture parses");
+        score.metadata.title = "荒城の月".into();
+        for paper in ["a4", "a3", "a5", "letter"] {
+            let value = handle(
+                Request::ExportPdf {
+                    score: score.clone(),
+                    paper: paper.into(),
+                    landscape: paper == "a5",
+                    margin_mm: 14.0,
+                    font_bytes: text.len(),
+                    data: [text.as_slice(), fallback.as_slice()].concat(),
+                },
+                &mut None,
+            )
+            .unwrap_or_else(|error| panic!("{paper}: {error}"));
+            assert_eq!(value["pages"], 1, "{paper}");
+            let pdf = base64::engine::general_purpose::STANDARD
+                .decode(value["pdf_base64"].as_str().expect("base64 PDF"))
+                .expect("valid base64");
+            assert!(pdf.starts_with(b"%PDF"), "{paper}");
+        }
     }
 }

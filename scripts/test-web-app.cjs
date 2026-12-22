@@ -61,6 +61,11 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     assert.match(saved, /<score-partwise/);
     assert.match(download.suggestedFilename(), /\.musicxml$/);
 
+    // Export PDF writes a real PDF without the print dialog.
+    const [pdfDownload] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.evaluate(() => document.querySelector('#pdf-save-button').click())]);
+    assert.match(pdfDownload.suggestedFilename(), /\.pdf$/);
+    assert.equal(fs.readFileSync(await pdfDownload.path()).subarray(0, 4).toString(), '%PDF');
+
     // A draft survives a tab that is closed without saving (no beforeunload).
     await page.locator('#score svg [data-acorde-kind="note"]').first().click();
     await page.keyboard.press('ArrowUp');
