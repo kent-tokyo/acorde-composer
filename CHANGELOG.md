@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.3.0 — 2026-12-22
+
+- Export PDF now writes a vector PDF directly (A3, A4, A5 or Letter, portrait or landscape) instead of opening the print dialog. Latin and Japanese text use embedded Noto fonts (OFL). Margins are widened where a title or part label needs the room. Print still uses the browser dialog.
+
 ## 1.2.0 — 2026-12-22
 
 - Drafts are autosaved to IndexedDB with up to 10 generations per tab, so a crashed or closed tab can be restored, including older versions. A failed autosave is shown in the save status.
