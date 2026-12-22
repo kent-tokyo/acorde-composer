@@ -61,6 +61,19 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     assert.match(saved, /<score-partwise/);
     assert.match(download.suggestedFilename(), /\.musicxml$/);
 
+    // A draft survives a tab that is closed without saving (no beforeunload).
+    await page.locator('#score svg [data-acorde-kind="note"]').first().click();
+    await page.keyboard.press('ArrowUp');
+    await page.waitForFunction(() => /Unsaved/.test(document.querySelector('#save-status')?.textContent || ''), null, { timeout: 10_000 });
+    await page.waitForTimeout(500);
+    await page.close();
+    const reopened = await context.newPage();
+    reopened.on('pageerror', (error) => errors.push(error.message));
+    await reopened.goto(`${base}/index.html`);
+    await reopened.locator('#recover-button').click();
+    await reopened.waitForSelector('#score svg [data-acorde-kind="note"]', { timeout: 30_000 });
+    assert.equal(await reopened.locator('#file-name').textContent(), 'Recovered draft');
+
     assert.deepEqual(errors, []);
     console.log(`web app E2E passed (${notes} notes rendered, saved ${saved.length} bytes)`);
   } catch (error) {

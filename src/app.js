@@ -35,7 +35,8 @@ let audioDeviceChangeBound = false;
 let scoreZoom = 1;
 let omrReviewProposal = null;
 let omrReviewItems = [];
-const AUTOSAVE_KEY = 'acorde-composer.autosave.v1';
+const LEGACY_AUTOSAVE_KEY = 'acorde-composer.autosave.v1';
+const draftStore = window.AcordeDraftStore.createDraftStore({ indexedDB: window.indexedDB, storage: { getItem: (key) => storedValue(key), setItem: (key, value) => { if (!storeValue(key, value)) throw new Error('Draft storage is unavailable'); } }, session: crypto.randomUUID() });
 const MIXER_KEY = 'acorde-composer.mixer.v1';
 const ACCESSIBILITY_KEY = 'acorde-composer.accessibility.v1';
 const PRINT_SETTINGS_KEY = 'acorde-composer.print-settings.v1';
@@ -354,10 +355,14 @@ function syncApplicationMenuState() {
 function updateHistory() { $('undo-button').disabled = history.past.length === 0; $('redo-button').disabled = history.future.length === 0; renderHistory(); syncApplicationMenuState(); }
 const SELECTION_REQUIRED_IDS = ['lyric-button', 'chord-button', 'rehearsal-button', 'measure-tempo-button', 'navigation-button', 'volta-button', 'expression-button', 'cue-button', 'note-head-button', 'fingering-button', 'string-number-button', 'technique-button', 'arpeggio-button', 'trill-button', 'technique-text-button', 'stem-button', 'multi-rest-button', 'page-break-button', 'system-break-button'];
 function refreshSelectionActions() { const disabled = !currentScore || !selectedAddress; SELECTION_REQUIRED_IDS.forEach((id) => { const element = $(id); if (!element) return; element.disabled = disabled; element.setAttribute('aria-disabled', String(disabled)); element.title = disabled ? 'Select a note or measure first' : ''; }); syncApplicationMenuState(); }
-function updateSaveStatus(state) { const status = $('save-status'); const dot = document.querySelector('.status-dot'); if (!status) return; const labels = { saved: 'Saved', unsaved: 'Unsaved changes', saving: 'Saving…', error: 'Save failed' }; const label = labels[state] || labels.saved; status.textContent = label; status.setAttribute('aria-label', `Document save status: ${label}`); status.className = `muted save-status ${state}`; dot?.classList.toggle('unsaved', state === 'unsaved' || state === 'saving'); dot?.classList.toggle('error', state === 'error'); }
-function persistAutosave() { autosaveTimer = null; if (!currentScore || !dirty) return; storeJson(AUTOSAVE_KEY, { savedAt: new Date().toISOString(), score: currentScore }); }
+function updateSaveStatus(state) { const status = $('save-status'); const dot = document.querySelector('.status-dot'); if (!status) return; const labels = { saved: 'Saved', unsaved: 'Unsaved changes', saving: 'Saving…', error: 'Save failed', 'draft-error': 'Autosave failed' }; const label = labels[state] || labels.saved; status.textContent = label; status.setAttribute('aria-label', `Document save status: ${label}`); status.className = `muted save-status ${state}`; dot?.classList.toggle('unsaved', state === 'unsaved' || state === 'saving'); dot?.classList.toggle('error', state === 'error'); }
+function persistAutosave() {
+  autosaveTimer = null;
+  if (!currentScore || !dirty) return;
+  draftStore.save({ name: $('file-name')?.textContent?.trim() || 'score', score: currentScore }).catch(() => updateSaveStatus('draft-error'));
+}
 function markDirty() { dirty = true; document.title = '• Acorde Composer'; updateSaveStatus('unsaved'); refreshSelectionActions(); clearTimeout(autosaveTimer); autosaveTimer = setTimeout(persistAutosave, 150); }
-function clearDirty() { dirty = false; document.title = 'Acorde Composer'; updateSaveStatus('saved'); clearTimeout(autosaveTimer); autosaveTimer = null; removeStoredValue(AUTOSAVE_KEY); }
+function clearDirty() { dirty = false; document.title = 'Acorde Composer'; updateSaveStatus('saved'); clearTimeout(autosaveTimer); autosaveTimer = null; draftStore.clear().catch(() => {}); removeStoredValue(LEGACY_AUTOSAVE_KEY); }
 async function saveCurrentDocument(saveAs = false) {
   if (!currentScore) return uiAlert('先に楽譜を開いてください。');
   updateSaveStatus('saving');
@@ -788,8 +793,16 @@ function syncEditorAfterScoreChange() {
 }
 window.addEventListener('score-changed', syncEditorAfterScoreChange);
 updateZoom();
-const savedDraft = storedValue(AUTOSAVE_KEY);
-if (savedDraft) { $('recovery').classList.remove('hidden'); $('first-use-guide').classList.add('hidden'); }
+let recoverableDrafts = [];
+async function offerRecovery() {
+  const legacy = storedJson(LEGACY_AUTOSAVE_KEY);
+  recoverableDrafts = await draftStore.list().catch(() => []);
+  if (legacy?.score) recoverableDrafts.push({ session: null, name: 'score', savedAt: legacy.savedAt, score: legacy.score });
+  if (!recoverableDrafts.length || currentScore) return;
+  $('recovery-version').replaceChildren(...recoverableDrafts.map((draft, index) => new Option(`${draft.name} — ${new Date(draft.savedAt).toLocaleString()}`, String(index))));
+  $('recovery').classList.remove('hidden'); $('first-use-guide').classList.add('hidden');
+}
+offerRecovery();
 function revealQuickStartAfterRecovery() { if (storedValue('acorde-composer.quick-start-dismissed') !== '1') $('first-use-guide')?.classList.remove('hidden'); }
 function userFacingError(error) { const message = String(error?.message || error || 'Unknown error'); if (message.includes('acorde engine stopped')) { updateEngineIndicator('unavailable'); return 'acorde engineを起動できませんでした。ページを再読み込みしてもう一度お試しください。'; } return message; }
 function updateEngineIndicator(state) { const badge = document.querySelector('.engine-badge'); if (!badge) return; const label = badge.querySelector('small'); const pulse = badge.querySelector('.pulse'); const labels = { checking: 'Checking… · v3.3.1', ready: 'Ready · v3.3.1', unavailable: 'Unavailable · reload page' }; badge.setAttribute('role', 'status'); badge.setAttribute('aria-label', 'acorde engine status'); badge.setAttribute('aria-live', 'polite'); if (label) label.textContent = labels[state] || labels.checking; badge.dataset.state = state; pulse?.classList.toggle('error', state === 'unavailable'); }
@@ -952,8 +965,8 @@ $('open-button').addEventListener('click', async () => { if (dirty && !await uiC
 $('recent-files-button').addEventListener('click', async () => { if (dirty && !await uiConfirm('Discard unsaved changes and open a recent score?')) return; try { const items = await window.acorde.recentFiles(); if (!items.length) return uiAlert('最近使ったファイルはありません。'); const choice = await uiPrompt(items.map((item, index) => `${index + 1}. ${item.name}`).join('\n'), '1'); const index = Number(choice) - 1; if (!Number.isInteger(index) || index < 0 || index >= items.length) return; await openRecentScoreAt(index, false); } catch (error) { uiAlert(`最近使った楽譜を開けませんでした: ${userFacingError(error)}`); } });
 $('save-button').addEventListener('click', () => saveCurrentDocument(false));
 $('midi-save-button').addEventListener('click', async () => { if (!currentScore) return uiAlert('先に楽譜を開いてください。'); try { const report = await window.acorde.serializeMidiReport(currentScore); showDiagnostics(report); const saved = await window.acorde.saveMidi({ suggestedName: 'morning-sketch.mid', data: report.output }); if (saved) $('file-name').textContent = saved.split('/').pop(); } catch (error) { uiAlert(`MIDIを書き出せませんでした: ${userFacingError(error)}`); } });
-$('recover-button').addEventListener('click', async () => { try { const draft = storedJson(AUTOSAVE_KEY); if (!draft?.score) throw new Error('Saved draft is unavailable'); currentScore = await window.acorde.loadScore(draft.score); selectedAddress = null; selectedRange = null; updateScoreHeader(); await renderAndUpdateCurrentScore(); $('file-name').textContent = 'Recovered draft'; history.past.length = 0; history.future.length = 0; scoreCommands.length = 0; updateHistory(); $('recovery').classList.add('hidden'); revealQuickStartAfterRecovery(); markDirty(); } catch (error) { uiAlert(`下書きを復旧できませんでした: ${userFacingError(error)}`); } });
-$('discard-recovery').addEventListener('click', () => { removeStoredValue(AUTOSAVE_KEY); $('recovery').classList.add('hidden'); revealQuickStartAfterRecovery(); });
+$('recover-button').addEventListener('click', async () => { try { const draft = recoverableDrafts[Number($('recovery-version').value) || 0]; if (!draft?.score) throw new Error('Saved draft is unavailable'); currentScore = await window.acorde.loadScore(draft.score); selectedAddress = null; selectedRange = null; updateScoreHeader(); await renderAndUpdateCurrentScore(); $('file-name').textContent = 'Recovered draft'; history.past.length = 0; history.future.length = 0; scoreCommands.length = 0; updateHistory(); $('recovery').classList.add('hidden'); revealQuickStartAfterRecovery(); markDirty(); persistAutosave(); draftStore.discard([draft.session]).catch(() => {}); removeStoredValue(LEGACY_AUTOSAVE_KEY); } catch (error) { uiAlert(`下書きを復旧できませんでした: ${userFacingError(error)}`); } });
+$('discard-recovery').addEventListener('click', () => { removeStoredValue(LEGACY_AUTOSAVE_KEY); draftStore.discard(recoverableDrafts.map((draft) => draft.session)).catch(() => {}); $('recovery').classList.add('hidden'); revealQuickStartAfterRecovery(); });
 $('omr-button').addEventListener('click', async () => { try { const input = await window.acorde.chooseOmrInput(); if (!input) return; $('drop-zone').classList.add('processing'); $('drop-zone').querySelector('strong').textContent = input.usable ? `${input.inputFormat.toUpperCase()} ready for review` : `OMR input unavailable (${input.reason})`; $('drop-zone').querySelector('span').textContent = input.usable ? `${input.path} · connect an approved OMR provider to create a draft` : 'Choose a bounded PNG, JPG, or PDF file'; renderOmrReviewQueue(); } catch (error) { $('drop-zone').querySelector('strong').textContent = `OMR input unavailable (${userFacingError(error)})`; } });
 $('omr-review-filter')?.addEventListener('change', renderOmrReviewQueue);
 window.addEventListener('omr-proposal-ready', async (event) => { if (!event.detail) return; try { const result = await loadOmrReviewProposal(event.detail); if (!result.usable) $('omr-review-summary').textContent = `Proposal unavailable: ${result.diagnostics.join(', ')}`; } catch (error) { $('omr-review-summary').textContent = `Review queue unavailable: ${userFacingError(error)}`; } });

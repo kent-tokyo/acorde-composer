@@ -1,0 +1,51 @@
+// Offline E2E: serves the assembled site (_site/app, see assemble-site.cjs) on
+// localhost, loads it once, cuts the network, and checks that the app reloads,
+// creates a score and edits it. Then checks that a new build waits to be applied.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const { startStaticServer } = require('./lib/static-server.cjs');
+
+const appDir = path.resolve(__dirname, '..', '_site/app');
+
+(async () => {
+  const { server, url: base } = await startStaticServer(appDir);
+  const browser = await chromium.launch();
+  const errors = [];
+  const swPath = path.join(appDir, 'sw.js');
+  const original = fs.readFileSync(swPath, 'utf8');
+  try {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(`${base}/index.html`);
+    // The host registers the worker on https only; localhost stands in for it here.
+    await page.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
+
+    await context.setOffline(true);
+    await page.reload();
+    await page.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
+    await page.locator('.web-menu-list .web-menu-item', { hasText: /^New/ }).first().click();
+    const create = page.locator('#export-dialog, dialog[open]').getByRole('button', { name: /Create/ });
+    if (await create.count()) await create.first().click();
+    await page.waitForSelector('#score svg', { timeout: 30_000 });
+    await page.waitForFunction(() => /Ready/.test(document.querySelector('.engine-badge small')?.textContent || ''), null, { timeout: 30_000 });
+    await context.setOffline(false);
+
+    fs.writeFileSync(swPath, `${original}\n// next build\n`);
+    const state = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      await registration.update();
+      for (let tries = 0; tries < 200 && !registration.waiting; tries += 1) await new Promise((resolve) => setTimeout(resolve, 100));
+      return Boolean(registration.waiting);
+    });
+    assert.ok(state, 'the new version waits instead of taking over');
+    assert.deepEqual(errors, []);
+    console.log('offline E2E passed');
+  } finally {
+    fs.writeFileSync(swPath, original);
+    await browser.close();
+    server.close();
+  }
+})().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -1,12 +1,18 @@
 // Service worker for the installed / offline web app.
-// Pages: network first, falling back to the cache when offline.
-// Other same-origin GETs (scripts, styles, WASM, icons): served from the cache
-// and refreshed in the background. The cache name changes with every build
-// (scripts/assemble-site.cjs replaces the build id), and old caches are dropped.
+// The whole app is cached at install time (scripts/assemble-site.cjs fills in
+// the build id and file list) and served from that cache, so it works offline
+// right after the first visit and one version's files are never mixed with
+// another's. A new version waits until the user asks for it (or every tab of
+// the old one is closed).
 const CACHE = 'acorde-composer-__BUILD_ID__';
+const PRECACHE = [/* __PRECACHE__ */];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(['./', './index.html'])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' })))));
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -18,21 +24,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).then((response) => {
-      const copy = response.clone();
-      caches.open(CACHE).then((cache) => cache.put(request, copy));
-      return response;
-    }).catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html'))));
-    return;
-  }
   event.respondWith(caches.open(CACHE).then(async (cache) => {
-    const cached = await cache.match(request);
-    const network = fetch(request).then((response) => {
-      if (response.ok) cache.put(request, response.clone());
-      return response;
-    });
-    if (cached) { event.waitUntil(network.catch(() => {})); return cached; }
-    return network;
+    // Page URLs carry settings in the query string (the Playground).
+    const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+    return cached || fetch(request);
   }));
 });

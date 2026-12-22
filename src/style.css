@@ -467,3 +467,5 @@ select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .web-menu-submenu-wrapper > .web-submenu { display: none; position: absolute; left: 100%; top: -5px; }
 .web-menu-submenu-wrapper:hover > .web-submenu, .web-menu-submenu-wrapper:focus-within > .web-submenu { display: block; }
 @media print { .web-menubar, .web-menu-list { display: none !important; } }
+.web-app-status { position:fixed; right:12px; bottom:12px; z-index:1000; display:flex; gap:10px; align-items:center; padding:8px 12px; border:1px solid #8886; border-radius:8px; background:Canvas; color:CanvasText; font-size:13px; box-shadow:0 2px 10px #0003; }
+@media print { .web-app-status { display:none !important; } }

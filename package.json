@@ -1,6 +1,6 @@
 {
   "name": "acorde-composer",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "A browser-based score editor for the acorde music engine.",
   "scripts": {
     "start": "node scripts/build-web.cjs --with-engine && node scripts/serve-web.cjs",
@@ -19,6 +19,7 @@
     "test:engine-wasm": "node scripts/test-engine-wasm.cjs",
     "build:web": "node scripts/build-web.cjs",
     "test:web": "node scripts/test-web-app.cjs",
+    "test:offline": "node scripts/assemble-site.cjs && node scripts/test-offline.cjs",
     "test:playground": "node scripts/assemble-site.cjs && node scripts/test-playground-e2e.cjs --site-dir _site",
     "test:workspace": "node scripts/test-musescore-workspace-e2e.cjs",
     "check": "node --check src/app.js && node scripts/validate-notation-coverage.cjs && node scripts/verify-notation-roundtrip.cjs && node scripts/validate-release-qa-fixtures.cjs && node scripts/validate-performance-benchmark.cjs && node scripts/validate-performance-results.cjs && node scripts/validate-cold-start-results.cjs && node scripts/validate-playback-results.cjs && node scripts/validate-render-results.cjs && cargo check --manifest-path engine/Cargo.toml",
