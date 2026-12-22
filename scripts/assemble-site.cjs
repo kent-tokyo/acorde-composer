@@ -49,6 +49,9 @@ const appFiles = fs.readdirSync(appDir, { recursive: true, withFileTypes: true }
   .filter((entry) => entry.isFile())
   .map((entry) => path.relative(appDir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
   .filter((file) => file !== 'sw.js')
+  // The Playground's engines (about 11 MB) are not part of the first download;
+  // the service worker keeps them after the Playground is first opened.
+  .filter((file) => !/^playground\/acorde(-analysis)?-wasm\//.test(file))
   .sort();
 // Directory URLs are what the browser actually navigates to.
 const precache = ['./', 'playground/', ...appFiles];

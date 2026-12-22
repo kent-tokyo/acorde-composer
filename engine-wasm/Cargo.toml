@@ -18,4 +18,5 @@ lto = true
 codegen-units = 1
 
 [package.metadata.wasm-pack.profile.release]
-wasm-opt = false
+# Same flags as acorde-wasm; inlining single callers costs memory at run time.
+wasm-opt = ["-Oz", "--one-caller-inline-max-function-size=0"]
