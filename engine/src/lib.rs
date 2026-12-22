@@ -272,22 +272,27 @@ fn export_pdf(
         .map_err(|error| error.to_string())?;
     let pdf = export_print_layout_pdf(&printed.layout, &printed.pages, font)
         .map_err(|error| error.to_string())?;
-    let pdf = compress_pdf(&pdf)?;
+    let pdf = finish_pdf(&pdf, &score.metadata.title)?;
     Ok(serde_json::json!({
         "pages": printed.pages.len(),
         "pdf_base64": base64::engine::general_purpose::STANDARD.encode(pdf),
     }))
 }
 
-/// The PDF backend writes page content uncompressed (about 2 MB a page).
-fn compress_pdf(pdf: &[u8]) -> Result<Vec<u8>, String> {
-    let mut document = lopdf::Document::load_mem(pdf).map_err(|error| error.to_string())?;
-    document.compress();
-    let mut output = Vec::new();
+/// Names the document after the score, and packs it: the PDF backend writes
+/// page content uncompressed (about 2 MB a page).
+fn finish_pdf(pdf: &[u8], title: &str) -> Result<Vec<u8>, String> {
+    let mut document = harumi::Document::from_bytes(pdf).map_err(|error| error.to_string())?;
+    if !title.trim().is_empty() {
+        let mut metadata = document.metadata().map_err(|error| error.to_string())?;
+        metadata.title = Some(title.trim().to_string());
+        document
+            .set_metadata(&metadata)
+            .map_err(|error| error.to_string())?;
+    }
     document
-        .save_to(&mut output)
-        .map_err(|error| error.to_string())?;
-    Ok(output)
+        .save_to_bytes_with_options(harumi::SaveOptions::compact())
+        .map_err(|error| error.to_string())
 }
 
 /// Chord-name suffix, the chord kind it names, and the kind a standard-bass
@@ -2233,7 +2238,48 @@ mod tests {
                 .decode(value["pdf_base64"].as_str().expect("base64 PDF"))
                 .expect("valid base64");
             assert!(pdf.starts_with(b"%PDF"), "{paper}");
+            // Read the file back with harumi. Text is drawn as glyph outlines,
+            // so the Japanese title is checked on the rendered page.
+            let document = harumi::Document::from_bytes(&pdf).expect("PDF reads back");
+            assert_eq!(document.page_count(), 1, "{paper}");
+            assert_eq!(
+                document.metadata().expect("metadata").title.as_deref(),
+                Some("荒城の月")
+            );
+            assert!(pdf.len() < 1_000_000, "{paper}: {} bytes", pdf.len());
         }
+    }
+
+    #[test]
+    fn pdf_draws_different_japanese_titles_differently() {
+        // Missing glyphs would come out as the same boxes for any title of the
+        // same length.
+        let text = include_bytes!("../../src/fonts/NotoSans-Regular.ttf");
+        let fallback = include_bytes!("../../src/fonts/NotoSansJP-Regular.ttf");
+        let render = |title: &str| {
+            let mut score = parse_musicxml(FIXTURE).expect("fixture parses");
+            score.metadata.title = title.into();
+            let value = export_pdf(
+                &score,
+                print_config("a4", false, 14.0).unwrap(),
+                text,
+                fallback,
+            )
+            .expect("PDF");
+            let pdf = base64::engine::general_purpose::STANDARD
+                .decode(value["pdf_base64"].as_str().expect("base64 PDF"))
+                .expect("valid base64");
+            let page = harumi::Document::from_bytes(&pdf)
+                .expect("PDF reads back")
+                .render_page(1, &harumi::RenderOptions::new().with_scale(1.0))
+                .expect("page renders");
+            assert!(page.warnings.is_empty(), "{:?}", page.warnings);
+            page.data
+        };
+        let ink = |data: &[u8]| data.chunks(4).filter(|px| px[3] > 0 && px[0] < 128).count();
+        let first = render("荒城の月");
+        assert!(ink(&first) > 500, "page is blank");
+        assert_ne!(first, render("赤蜻蛉夕"));
     }
 
     #[test]
