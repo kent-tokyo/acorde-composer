@@ -966,7 +966,7 @@ const panelTabList = document.querySelector('.panel-tabs'); if (panelTabList) pa
 $('undo-button').addEventListener('click', () => markDirty());
 $('redo-button').addEventListener('click', () => markDirty());
 selectTool('select');
-function applyOpenedScoreResult(result) { openedLosses = result.losses || []; currentScore = result.score; selectedAddress = null; selectedRange = null; history.past.length = 0; history.future.length = 0; scoreCommands.length = 0; updateHistory(); updateScoreHeader(); $('file-name').textContent = result.filePath.split(/[\\/]/).pop(); showDiagnostics(result.report); commitRenderedScore(result.svg); clearDirty(); }
+function applyOpenedScoreResult(result) { arrangeSource = null; arrangeDialog.reset(); openedLosses = result.losses || []; currentScore = result.score; selectedAddress = null; selectedRange = null; history.past.length = 0; history.future.length = 0; scoreCommands.length = 0; updateHistory(); updateScoreHeader(); $('file-name').textContent = result.filePath.split(/[\\/]/).pop(); showDiagnostics(result.report); commitRenderedScore(result.svg); clearDirty(); }
 async function openRecentScoreAt(index, confirmDiscard = true) { if (!Number.isInteger(index) || index < 0) return; if (confirmDiscard && dirty && !await uiConfirm('Discard unsaved changes and open a recent score?')) return; try { applyOpenedScoreResult(await window.acorde.openRecentScore(index)); } catch (error) { uiAlert(`最近使った楽譜を開けませんでした: ${userFacingError(error)}`); } }
 $('open-button').addEventListener('click', async () => { if (dirty && !await uiConfirm('Discard unsaved changes and open another score?')) return; try { const result = await window.acorde.openScore(); if (result) applyOpenedScoreResult(result); } catch (error) { uiAlert(`楽譜を読み込めませんでした: ${userFacingError(error)}`); } });
 $('recent-files-button').addEventListener('click', async () => { if (dirty && !await uiConfirm('Discard unsaved changes and open a recent score?')) return; try { const items = await window.acorde.recentFiles(); if (!items.length) return uiAlert('最近使ったファイルはありません。'); const choice = await uiPrompt(items.map((item, index) => `${index + 1}. ${item.name}`).join('\n'), '1'); const index = Number(choice) - 1; if (!Number.isInteger(index) || index < 0 || index >= items.length) return; await openRecentScoreAt(index, false); } catch (error) { uiAlert(`最近使った楽譜を開けませんでした: ${userFacingError(error)}`); } });
@@ -1831,3 +1831,28 @@ async function removeSelectedRange() {
   if (await applyCommandsInBatches(commands, 'RemoveSelectedRange')) { selectedRange = null; selectedAddress = null; }
 }
 async function runScoreTool(command, label) { if (!currentScore) return; await applyCommandsInBatches([command], label); }
+let arrangeSource = null;
+const arrangeDialog = window.AcordeArrange.install({
+  document,
+  host: window.acorde,
+  getScore: () => currentScore,
+  stop: () => stopPlayback(),
+  preview: async (score) => {
+    const context = await audioBackend.resume();
+    audioBackend.setMasterControls(mixerState.master);
+    const events = await window.acorde.playbackEvents(score, { bpm: Number($('bpm-select').value) || null });
+    audioBackend.schedule(events.filter((item) => !item.is_metronome), context.currentTime + 0.1);
+  },
+  apply: async (score) => { arrangeSource = currentScore; await replaceScore(score); },
+  revert: async () => { if (arrangeSource) await replaceScore(arrangeSource); arrangeSource = null; },
+});
+// The engine keeps no undo history across a replaced score.
+async function replaceScore(score) {
+  currentScore = await window.acorde.loadScore(score);
+  selectedAddress = null; selectedRange = null;
+  history.past.length = 0; history.future.length = 0; scoreCommands.length = 0; updateHistory();
+  updateScoreHeader();
+  await renderAndUpdateCurrentScore();
+  markDirty();
+}
+$('arrange-button').addEventListener('click', async () => { try { if (!await arrangeDialog.open()) uiAlert('先に楽譜を開いてください。'); } catch (error) { uiAlert(`伴奏の準備に失敗しました: ${userFacingError(error)}`); } });

@@ -176,6 +176,8 @@ function installBrowserHost() {
       showContextMenu(buildScoreContextMenuTemplate({ send: sendMenuCommand, state, language: menuLanguage, platform }), { ...point, isMac });
       return true;
     },
+    arrangementPresets: () => call({ op: 'arrangement_presets' }),
+    arrangeScore: ({ score, preset, chords }) => call({ op: 'arrange', score, preset, chords }),
     newScore: async (template = 'piano', options = {}) => {
       const xml = buildNewScoreXml(template, { fifths: options?.fifths, beats: options?.beats, beatType: options?.beatType });
       const report = await call({ op: 'parse_musicxml_report', xml });
