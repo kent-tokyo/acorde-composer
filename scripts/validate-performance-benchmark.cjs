@@ -1,5 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
+const { engineErrors, runValidatorCli } = require('./lib/result-validation.cjs');
 
 const REQUIRED_METRICS = new Set(['parse', 'load', 'render', 'serialize']);
 
@@ -7,7 +8,7 @@ function validatePerformanceBenchmark(inputPath = path.resolve('qa/performance-b
   const input = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
   const errors = [];
   if (input?.schemaVersion !== 1) errors.push('schemaVersion must be 1');
-  if (input?.engine !== 'acorde@3.3.1') errors.push('engine must be pinned to acorde@1.2.0');
+  errors.push(...engineErrors(input, '3.3.1'));
   if (!Array.isArray(input?.profiles) || input.profiles.length === 0) errors.push('profiles must be non-empty');
   for (const profile of Array.isArray(input?.profiles) ? input.profiles : []) {
     if (!profile || typeof profile !== 'object' || !profile.id) { errors.push('profile id is required'); continue; }
@@ -27,15 +28,6 @@ function validatePerformanceBenchmark(inputPath = path.resolve('qa/performance-b
   return { valid: errors.length === 0, profileCount: Array.isArray(input?.profiles) ? input.profiles.length : 0, errors };
 }
 
-if (require.main === module) {
-  try {
-    const result = validatePerformanceBenchmark(path.resolve(process.argv[2] || 'qa/performance-benchmark.json'));
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
-    if (!result.valid) process.exitCode = 1;
-  } catch (error) {
-    process.stderr.write(`performance benchmark validation failed: ${error.message}\n`);
-    process.exitCode = 1;
-  }
-}
+if (require.main === module) runValidatorCli('performance benchmark', 'qa/performance-benchmark.json', validatePerformanceBenchmark);
 
 module.exports = { validatePerformanceBenchmark };
