@@ -31,19 +31,30 @@
 
   function isRecoverableWidthError(error) {
     const message = String(error?.message || error || '');
-    return message.includes('minimum measure widths exceed the available system width')
-      || message.includes('leave no usable measure width');
+    return message.includes('minimum measure widths exceed the available system width') || message.includes('leave no usable measure width');
   }
 
   function measureHitArea(measureIndex, measureCount, density, bounds) {
     const index = Number(measureIndex);
     const count = Number(measureCount);
     const perSystem = Number(density);
-    if (!Number.isInteger(index) || !Number.isInteger(count) || !Number.isInteger(perSystem)
-      || index < 0 || index >= count || count < 1 || perSystem < 1
-      || !bounds || !Number.isFinite(bounds.x) || !Number.isFinite(bounds.y)
-      || !Number.isFinite(bounds.width) || !Number.isFinite(bounds.height)
-      || bounds.width <= 0 || bounds.height <= 0) return null;
+    if (
+      !Number.isInteger(index) ||
+      !Number.isInteger(count) ||
+      !Number.isInteger(perSystem) ||
+      index < 0 ||
+      index >= count ||
+      count < 1 ||
+      perSystem < 1 ||
+      !bounds ||
+      !Number.isFinite(bounds.x) ||
+      !Number.isFinite(bounds.y) ||
+      !Number.isFinite(bounds.width) ||
+      !Number.isFinite(bounds.height) ||
+      bounds.width <= 0 ||
+      bounds.height <= 0
+    )
+      return null;
     const rowStart = Math.floor(index / perSystem) * perSystem;
     const measuresInRow = Math.min(perSystem, count - rowStart);
     const width = bounds.width / measuresInRow;

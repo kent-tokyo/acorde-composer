@@ -8,6 +8,10 @@ export const Buffer = {
     if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
     return Uint8Array.from(value);
   },
-  isBuffer() { return false; },
-  byteLength(value) { return typeof value === 'string' ? encoder.encode(value).byteLength : value.byteLength; },
+  isBuffer() {
+    return false;
+  },
+  byteLength(value) {
+    return typeof value === 'string' ? encoder.encode(value).byteLength : value.byteLength;
+  },
 };

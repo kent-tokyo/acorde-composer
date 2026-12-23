@@ -3,10 +3,20 @@ const path = require('node:path');
 const { migrateReleaseQaReport, validateReleaseQaReportSchema } = require('../lib/release-qa.cjs');
 
 const CLI_SCHEMA_VERSION = 1;
-function option(args, name) { const index = args.indexOf(name); return index >= 0 ? args[index + 1] : null; }
+function option(args, name) {
+  const index = args.indexOf(name);
+  return index >= 0 ? args[index + 1] : null;
+}
 function validateReleaseQaValidationOutput(value) {
   const output = value && typeof value === 'object' && !Array.isArray(value) ? value : null;
-  const valid = output?.schemaVersion === CLI_SCHEMA_VERSION && typeof output?.valid === 'boolean' && typeof output?.migrated === 'boolean' && Number.isInteger(output?.targetVersion) && typeof output?.input === 'string' && Array.isArray(output?.diagnostics) && output.diagnostics.every((item) => typeof item === 'string');
+  const valid =
+    output?.schemaVersion === CLI_SCHEMA_VERSION &&
+    typeof output?.valid === 'boolean' &&
+    typeof output?.migrated === 'boolean' &&
+    Number.isInteger(output?.targetVersion) &&
+    typeof output?.input === 'string' &&
+    Array.isArray(output?.diagnostics) &&
+    output.diagnostics.every((item) => typeof item === 'string');
   return { valid, diagnostics: valid ? [] : ['release-qa-validation-cli-schema-invalid'] };
 }
 function resolveInputPath(inputPath, pathModule = path) {
@@ -35,7 +45,14 @@ if (require.main === module) {
     const targetVersion = option(args, '--target-version');
     if (!inputPath) throw new Error('missing --input');
     const result = validateReleaseQaFile({ inputPath: resolveInputPath(inputPath), migrate: args.includes('--migrate'), targetVersion: targetVersion ? Number(targetVersion) : 1 });
-    const output = { schemaVersion: CLI_SCHEMA_VERSION, valid: result.validation.valid, migrated: result.migrated, targetVersion: result.report.schemaVersion, input: result.inputPath, diagnostics: result.validation.diagnostics };
+    const output = {
+      schemaVersion: CLI_SCHEMA_VERSION,
+      valid: result.validation.valid,
+      migrated: result.migrated,
+      targetVersion: result.report.schemaVersion,
+      input: result.inputPath,
+      diagnostics: result.validation.diagnostics,
+    };
     writeValidationOutput(outputPath ? path.resolve(outputPath) : null, output);
     process.stdout.write(`${JSON.stringify(output)}\n`);
     if (!result.validation.valid) process.exitCode = 1;

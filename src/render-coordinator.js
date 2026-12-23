@@ -6,7 +6,9 @@
   'use strict';
 
   class RenderCoordinator {
-    constructor() { this.revision = 0; }
+    constructor() {
+      this.revision = 0;
+    }
 
     async render(render, apply) {
       const revision = ++this.revision;
@@ -22,7 +24,9 @@
       return value;
     }
 
-    invalidate() { return ++this.revision; }
+    invalidate() {
+      return ++this.revision;
+    }
   }
 
   return { RenderCoordinator };

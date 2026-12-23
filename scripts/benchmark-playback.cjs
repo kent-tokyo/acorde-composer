@@ -22,14 +22,26 @@ output.on('line', (line) => {
   try {
     const response = JSON.parse(line);
     response.ok ? item.resolve(response.result) : item.reject(new Error(response.error || 'engine request failed'));
-  } catch (error) { item.reject(error); }
+  } catch (error) {
+    item.reject(error);
+  }
 });
-const call = (request) => new Promise((resolve, reject) => { pending.push({ resolve, reject }); child.stdin.write(`${JSON.stringify(request)}\n`); });
-const failPending = (message) => { while (pending.length) pending.shift().reject(new Error(message)); };
+const call = (request) =>
+  new Promise((resolve, reject) => {
+    pending.push({ resolve, reject });
+    child.stdin.write(`${JSON.stringify(request)}\n`);
+  });
+const failPending = (message) => {
+  while (pending.length) pending.shift().reject(new Error(message));
+};
 child.on('error', (error) => failPending(`engine failed to start: ${error.message}`));
 child.on('exit', () => failPending('engine exited before completing the benchmark'));
 const elapsed = (start) => performance.now() - start;
-const summarize = (values) => { const sorted = values.slice().sort((left, right) => left - right); const percentile = (fraction) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))]; return { p50: Number(percentile(0.5).toFixed(3)), p95: Number(percentile(0.95).toFixed(3)), max: Number(sorted.at(-1).toFixed(3)) }; };
+const summarize = (values) => {
+  const sorted = values.slice().sort((left, right) => left - right);
+  const percentile = (fraction) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))];
+  return { p50: Number(percentile(0.5).toFixed(3)), p95: Number(percentile(0.95).toFixed(3)), max: Number(sorted.at(-1).toFixed(3)) };
+};
 
 (async () => {
   const parse = [];
@@ -46,8 +58,21 @@ const summarize = (values) => { const sorted = values.slice().sort((left, right)
     eventCount = Array.isArray(events) ? events.length : 0;
   }
   const rssAfter = process.memoryUsage().rss;
-  const report = { schemaVersion: 1, engine: 'acorde@1.2.0', fixturePath: path.relative(root, inputPath), iterations, eventCount, parse_ms: summarize(parse), playback_ms: summarize(playback), harness_memory: { rss_before_bytes: rssBefore, rss_after_bytes: rssAfter, rss_delta_bytes: rssAfter - rssBefore } };
+  const report = {
+    schemaVersion: 1,
+    engine: 'acorde@1.2.0',
+    fixturePath: path.relative(root, inputPath),
+    iterations,
+    eventCount,
+    parse_ms: summarize(parse),
+    playback_ms: summarize(playback),
+    harness_memory: { rss_before_bytes: rssBefore, rss_after_bytes: rssAfter, rss_delta_bytes: rssAfter - rssBefore },
+  };
   fs.writeFileSync(outputPath, `${JSON.stringify(report, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify({ outputPath, iterations, eventCount, parse_ms: report.parse_ms, playback_ms: report.playback_ms, harness_memory: report.harness_memory })}\n`);
   child.stdin.end();
-})().catch((error) => { process.stderr.write(`playback benchmark failed: ${error.message}\n`); child.kill(); process.exitCode = 1; });
+})().catch((error) => {
+  process.stderr.write(`playback benchmark failed: ${error.message}\n`);
+  child.kill();
+  process.exitCode = 1;
+});

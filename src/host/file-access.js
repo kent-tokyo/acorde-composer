@@ -23,7 +23,12 @@ function inputPick(filters) {
     input.accept = filters.flatMap(({ extensions }) => extensions.map((extension) => `.${extension}`)).join(',');
     input.style.display = 'none';
     let settled = false;
-    const finish = (file) => { if (settled) return; settled = true; input.remove(); resolve(file); };
+    const finish = (file) => {
+      if (settled) return;
+      settled = true;
+      input.remove();
+      resolve(file);
+    };
     input.addEventListener('change', () => finish(input.files?.[0] ? { file: input.files[0], handle: null } : null));
     input.addEventListener('cancel', () => finish(null));
     document.body.append(input);
@@ -87,7 +92,10 @@ export async function saveFile({ suggestedName, data, mime = 'application/octet-
 
 function openDb() {
   return new Promise((resolve, reject) => {
-    if (!globalThis.indexedDB) { reject(new Error('IndexedDB is unavailable')); return; }
+    if (!globalThis.indexedDB) {
+      reject(new Error('IndexedDB is unavailable'));
+      return;
+    }
     const request = indexedDB.open(DB_NAME, 1);
     request.onupgradeneeded = () => request.result.createObjectStore(STORE);
     request.onsuccess = () => resolve(request.result);
@@ -125,14 +133,22 @@ export async function rememberRecentFile(handle) {
   const items = await readRecentFiles();
   const kept = [];
   for (const item of items) {
-    try { if (!(await item.handle.isSameEntry(handle))) kept.push(item); } catch { kept.push(item); }
+    try {
+      if (!(await item.handle.isSameEntry(handle))) kept.push(item);
+    } catch {
+      kept.push(item);
+    }
   }
   kept.unshift({ name: handle.name, handle, openedAt: new Date().toISOString() });
-  try { await withStore('readwrite', (store) => store.put(kept.slice(0, RECENT_FILES_LIMIT), 'items')); } catch {}
+  try {
+    await withStore('readwrite', (store) => store.put(kept.slice(0, RECENT_FILES_LIMIT), 'items'));
+  } catch {}
 }
 
 export async function clearRecentFiles() {
-  try { await withStore('readwrite', (store) => store.put([], 'items')); } catch {}
+  try {
+    await withStore('readwrite', (store) => store.put([], 'items'));
+  } catch {}
 }
 
 /** Re-open a stored handle, asking for read permission again when needed. */

@@ -22,16 +22,18 @@ const browserShims = {
   },
 };
 
-esbuild.build({
-  entryPoints: [path.join(root, 'src/host/browser-host.js')],
-  outfile: path.join(root, 'src/host/dist/browser-host.js'),
-  bundle: true,
-  format: 'iife',
-  platform: 'browser',
-  target: ['es2022'],
-  sourcemap: true,
-  logLevel: 'info',
-  inject: [path.join(shims, 'buffer.js')],
-  define: { __ACORDE_COMPOSER_VERSION__: JSON.stringify(pkg.version), 'process.platform': '"browser"' },
-  plugins: [browserShims],
-}).catch(() => process.exit(1));
+esbuild
+  .build({
+    entryPoints: [path.join(root, 'src/host/browser-host.js')],
+    outfile: path.join(root, 'src/host/dist/browser-host.js'),
+    bundle: true,
+    format: 'iife',
+    platform: 'browser',
+    target: ['es2022'],
+    sourcemap: true,
+    logLevel: 'info',
+    inject: [path.join(shims, 'buffer.js')],
+    define: { __ACORDE_COMPOSER_VERSION__: JSON.stringify(pkg.version), 'process.platform': '"browser"' },
+    plugins: [browserShims],
+  })
+  .catch(() => process.exit(1));

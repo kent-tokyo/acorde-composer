@@ -61,9 +61,7 @@
     const sourceVersion = Number(candidate?.version);
     const input = sourceVersion === VERSION || sourceVersion === 3 || sourceVersion === 2 || sourceVersion === 1 ? candidate : {};
     const legacyProperties = sourceVersion === 1 && input.activeRightPanel === 'properties' && input.propertiesVisible !== false;
-    const activeSidebar = SIDEBARS.has(input.activeSidebar)
-      ? input.activeSidebar
-      : legacyProperties ? 'properties' : DEFAULT.activeSidebar;
+    const activeSidebar = SIDEBARS.has(input.activeSidebar) ? input.activeSidebar : legacyProperties ? 'properties' : DEFAULT.activeSidebar;
     const activeRightPanel = RIGHT_PANELS.has(input.activeRightPanel) ? input.activeRightPanel : DEFAULT.activeRightPanel;
     return {
       version: VERSION,
@@ -82,7 +80,10 @@
       activeSidebar,
       activeRightPanel,
       activeMode: MODES.has(input.activeMode) ? input.activeMode : DEFAULT.activeMode,
-      activeWorkspace: WORKSPACES.has(input.activeWorkspace) || (typeof input.activeWorkspace === 'string' && /^custom:[^\u0000-\u001f]{1,48}$/.test(input.activeWorkspace)) ? input.activeWorkspace : DEFAULT.activeWorkspace,
+      activeWorkspace:
+        WORKSPACES.has(input.activeWorkspace) || (typeof input.activeWorkspace === 'string' && /^custom:[^\u0000-\u001f]{1,48}$/.test(input.activeWorkspace))
+          ? input.activeWorkspace
+          : DEFAULT.activeWorkspace,
       mixerDock: MIXER_DOCKS.has(input.mixerDock) ? input.mixerDock : DEFAULT.mixerDock,
       utilityDock: normalizeUtilityDock(input.utilityDock),
       theme: THEMES.has(input.theme) ? input.theme : DEFAULT.theme,
@@ -91,7 +92,11 @@
   }
 
   function load(storage, key) {
-    try { return normalize(JSON.parse(storage.getItem(key) || 'null')); } catch { return { ...DEFAULT }; }
+    try {
+      return normalize(JSON.parse(storage.getItem(key) || 'null'));
+    } catch {
+      return { ...DEFAULT };
+    }
   }
 
   function save(storage, key, value) {
@@ -105,7 +110,9 @@
     return { ...DEFAULT };
   }
 
-  function preset(name) { return { ...(PRESETS[WORKSPACES.has(name) ? name : 'default']), toolbar: { ...DEFAULT_TOOLBAR } }; }
+  function preset(name) {
+    return { ...PRESETS[WORKSPACES.has(name) ? name : 'default'], toolbar: { ...DEFAULT_TOOLBAR } };
+  }
 
   return { VERSION, DEFAULT, PRESETS, TOOLBAR_ITEMS, DEFAULT_TOOLBAR, normalizeToolbar, normalizeUtilityDock, normalize, preset, load, save, reset };
 });

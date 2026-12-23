@@ -10,10 +10,24 @@
 
   // Chord kind -> the suffix the engine reads back (see engine/src/lib.rs).
   const SUFFIXES = Object.freeze({
-    major: '', minor: 'm', dominant: '7', 'major-seventh': 'maj7', 'minor-seventh': 'm7',
-    diminished: 'dim', 'diminished-seventh': 'dim7', 'half-diminished': 'm7b5', augmented: 'aug',
-    'suspended-second': 'sus2', 'suspended-fourth': 'sus4', 'major-add9': 'add9', 'minor-add9': 'madd9',
-    'major-sixth': '6', 'minor-sixth': 'm6', 'dominant-ninth': '9', 'major-ninth': 'maj9', 'minor-ninth': 'm9',
+    major: '',
+    minor: 'm',
+    dominant: '7',
+    'major-seventh': 'maj7',
+    'minor-seventh': 'm7',
+    diminished: 'dim',
+    'diminished-seventh': 'dim7',
+    'half-diminished': 'm7b5',
+    augmented: 'aug',
+    'suspended-second': 'sus2',
+    'suspended-fourth': 'sus4',
+    'major-add9': 'add9',
+    'minor-add9': 'madd9',
+    'major-sixth': '6',
+    'minor-sixth': 'm6',
+    'dominant-ninth': '9',
+    'major-ninth': 'maj9',
+    'minor-ninth': 'm9',
   });
 
   // A kind without a suffix is shown as it is, so the engine rejects it
@@ -26,7 +40,10 @@
     const measures = score?.parts?.[0]?.staves?.[0]?.measures || [];
     let previous = 'C';
     return measures.map((measure) => {
-      const names = (measure.voices || []).flat().filter((note) => note?.chord_symbol).map((note) => chordName(note.chord_symbol));
+      const names = (measure.voices || [])
+        .flat()
+        .filter((note) => note?.chord_symbol)
+        .map((note) => chordName(note.chord_symbol));
       if (!names.length) return previous;
       previous = names.at(-1);
       return names.join(' ');
@@ -36,7 +53,9 @@
   // One entry per measure. An empty entry keeps the previous chord (a leading
   // one takes the first chord written) so later chords stay on their measures.
   function parseChords(text) {
-    const items = String(text).split('|').map((item) => item.trim());
+    const items = String(text)
+      .split('|')
+      .map((item) => item.trim());
     if (items.length && !items.at(-1)) items.pop();
     let previous = items.find(Boolean);
     if (!previous) return [];
@@ -54,7 +73,11 @@
   // added to the melody staff.
   function removeAccompaniment(current, source, arranged) {
     const sourceIds = new Set(notesOf(source).map((note) => note.id));
-    const added = new Set(notesOf(arranged).map((note) => note.id).filter((id) => !sourceIds.has(id)));
+    const added = new Set(
+      notesOf(arranged)
+        .map((note) => note.id)
+        .filter((id) => !sourceIds.has(id)),
+    );
     const staffCount = source.parts[0].staves.length;
     const result = structuredClone(current);
     const part = result.parts[0];
@@ -87,7 +110,9 @@
       </div></form>`;
     page.body.append(dialog);
     const field = (id) => dialog.querySelector(`#arrange-${id}`);
-    const status = (text) => { field('status').textContent = text; };
+    const status = (text) => {
+      field('status').textContent = text;
+    };
 
     const undo = page.createElement('button');
     undo.type = 'button';
@@ -95,7 +120,10 @@
     undo.className = 'quiet hidden';
     undo.textContent = '伴奏を取り消す';
     page.querySelector('.top-actions')?.prepend(undo);
-    undo.addEventListener('click', async () => { undo.classList.add('hidden'); await revert(); });
+    undo.addEventListener('click', async () => {
+      undo.classList.add('hidden');
+      await revert();
+    });
 
     async function candidate() {
       const result = await host.arrangeScore({ score: getScore(), preset: field('preset').value, chords: parseChords(field('chords').value), simplify: field('simplify').checked });
@@ -108,10 +136,21 @@
     const run = (action) => async () => {
       stop();
       status('作成中…');
-      try { await action(await candidate()); } catch (error) { status(explain(error)); }
+      try {
+        await action(await candidate());
+      } catch (error) {
+        status(explain(error));
+      }
     };
-    const play = async (result) => { await preview(result.score); summary(result, `${result.generated_notes.length}音を追加して再生中`); };
-    const accept = async (result) => { await apply(result.score); undo.classList.remove('hidden'); dialog.close(); };
+    const play = async (result) => {
+      await preview(result.score);
+      summary(result, `${result.generated_notes.length}音を追加して再生中`);
+    };
+    const accept = async (result) => {
+      await apply(result.score);
+      undo.classList.remove('hidden');
+      dialog.close();
+    };
 
     // Up to three arrangements kept side by side to compare by ear.
     let kept = [];
@@ -120,24 +159,46 @@
       item.type = 'button';
       item.className = 'quiet';
       item.textContent = label;
-      item.addEventListener('click', async () => { stop(); try { await action(); } catch (error) { status(explain(error)); } });
+      item.addEventListener('click', async () => {
+        stop();
+        try {
+          await action();
+        } catch (error) {
+          status(explain(error));
+        }
+      });
       return item;
     };
-    const showKept = () => field('candidates').replaceChildren(...kept.map(({ label, result }) => {
-      const row = page.createElement('li');
-      row.append(label, ' ', button('聴く', () => play(result)), ' ', button('これを適用', () => accept(result)));
-      return row;
-    }));
+    const showKept = () =>
+      field('candidates').replaceChildren(
+        ...kept.map(({ label, result }) => {
+          const row = page.createElement('li');
+          row.append(
+            label,
+            ' ',
+            button('聴く', () => play(result)),
+            ' ',
+            button('これを適用', () => accept(result)),
+          );
+          return row;
+        }),
+      );
 
     field('preview').addEventListener('click', run(play));
     field('apply').addEventListener('click', run(accept));
-    field('keep').addEventListener('click', run(async (result) => {
-      const option = field('preset').selectedOptions[0];
-      kept = [...kept, { label: `${option?.textContent || field('preset').value}：${field('chords').value}`, result }].slice(-3);
-      showKept();
-      summary(result, '候補に残しました');
-    }));
-    field('stop').addEventListener('click', () => { stop(); status(''); });
+    field('keep').addEventListener(
+      'click',
+      run(async (result) => {
+        const option = field('preset').selectedOptions[0];
+        kept = [...kept, { label: `${option?.textContent || field('preset').value}：${field('chords').value}`, result }].slice(-3);
+        showKept();
+        summary(result, '候補に残しました');
+      }),
+    );
+    field('stop').addEventListener('click', () => {
+      stop();
+      status('');
+    });
     dialog.addEventListener('close', () => stop());
 
     return {

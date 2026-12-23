@@ -72,9 +72,12 @@
     if (!fraction) return 0;
     let total = 4 * fraction;
     let dot = total / 2;
-    for (let index = 0; index < Number(note.dot_count || 0); index += 1) { total += dot; dot /= 2; }
+    for (let index = 0; index < Number(note.dot_count || 0); index += 1) {
+      total += dot;
+      dot /= 2;
+    }
     const tuplet = note.tuplet;
-    return tuplet && tuplet.actual_notes > 0 ? total * tuplet.normal_notes / tuplet.actual_notes : total;
+    return tuplet && tuplet.actual_notes > 0 ? (total * tuplet.normal_notes) / tuplet.actual_notes : total;
   }
 
   // MuseScore "Split measure before selected note/rest": the split point is the selected note's
@@ -89,32 +92,60 @@
 
   const TEXT = Object.freeze({
     en: Object.freeze({
-      selectMeasures: 'Select measures (or a note) first.', selectTwo: 'Select at least two measures to join.', keepOne: 'A score must keep at least one measure.',
+      selectMeasures: 'Select measures (or a note) first.',
+      selectTwo: 'Select at least two measures to join.',
+      keepOne: 'A score must keep at least one measure.',
       firstMeasure: 'Measures cannot be inserted before the first measure yet (Acorde inserts measures after a given index).',
-      count: 'Number of measures (1–999)', interval: 'Break systems every how many measures? (0 removes system breaks)', failed: 'Could not apply this operation',
+      count: 'Number of measures (1–999)',
+      interval: 'Break systems every how many measures? (0 removes system breaks)',
+      failed: 'Could not apply this operation',
       selectNote: 'Select the note or rest to split before (not the first one in the measure).',
       joinFit: 'Acorde joins measures only when their combined notes fit the first measure’s time signature (for example, measures that were split). Irregular measures are not supported yet.',
       splitAlign: 'The split point must fall on a note boundary in every voice and staff.',
     }),
     ja: Object.freeze({
-      selectMeasures: '先に小節（または音符）を選択してください。', selectTwo: '結合するには2小節以上を選択してください。', keepOne: '楽譜には少なくとも1小節が必要です。',
+      selectMeasures: '先に小節（または音符）を選択してください。',
+      selectTwo: '結合するには2小節以上を選択してください。',
+      keepOne: '楽譜には少なくとも1小節が必要です。',
       firstMeasure: '最初の小節の前にはまだ挿入できません（Acordeの小節追加は指定位置の後ろにのみ挿入します）。',
-      count: '小節数（1〜999）', interval: '何小節ごとに段を区切りますか（0で段区切りを削除）', failed: '操作を適用できませんでした',
+      count: '小節数（1〜999）',
+      interval: '何小節ごとに段を区切りますか（0で段区切りを削除）',
+      failed: '操作を適用できませんでした',
       selectNote: '分割位置となる音符または休符を選択してください（小節の最初の音符以外）。',
       joinFit: 'Acordeでは、結合後の音符が最初の小節の拍子に収まる場合（分割した小節など）にのみ結合できます。不規則な小節にはまだ対応していません。',
       splitAlign: '分割位置は、すべての声部・譜表で音符の区切りに一致している必要があります。',
     }),
     zh: Object.freeze({
-      selectMeasures: '请先选择小节（或音符）。', selectTwo: '请至少选择两个小节以进行合并。', keepOne: '乐谱至少需要保留一个小节。',
+      selectMeasures: '请先选择小节（或音符）。',
+      selectTwo: '请至少选择两个小节以进行合并。',
+      keepOne: '乐谱至少需要保留一个小节。',
       firstMeasure: '暂时无法在第一小节之前插入（Acorde 的添加小节只能插入到指定位置之后）。',
-      count: '小节数（1–999）', interval: '每隔几个小节换行（输入 0 删除换行符）', failed: '无法应用此操作',
+      count: '小节数（1–999）',
+      interval: '每隔几个小节换行（输入 0 删除换行符）',
+      failed: '无法应用此操作',
       selectNote: '请选择要在其前拆分的音符或休止符（不能是小节中的第一个）。',
       joinFit: 'Acorde 仅在合并后的音符能放入第一个小节的拍号时才能合并（例如拆分过的小节）。暂不支持不规则小节。',
       splitAlign: '拆分位置必须在每个声部和谱表的音符边界上。',
     }),
   });
 
-  function text(key, language = 'en') { return TEXT[language]?.[key] || TEXT.en[key] || key; }
+  function text(key, language = 'en') {
+    return TEXT[language]?.[key] || TEXT.en[key] || key;
+  }
 
-  return { MAX_MEASURE_COUNT, parseCount, normalizeRange, insertMeasureCommands, appendMeasureCommands, joinMeasureCommands, removeRangeCommands, systemBreakCommand, exchangeVoicesCommand, noteBeats, splitMeasureCommand, TEXT, text };
+  return {
+    MAX_MEASURE_COUNT,
+    parseCount,
+    normalizeRange,
+    insertMeasureCommands,
+    appendMeasureCommands,
+    joinMeasureCommands,
+    removeRangeCommands,
+    systemBreakCommand,
+    exchangeVoicesCommand,
+    noteBeats,
+    splitMeasureCommand,
+    TEXT,
+    text,
+  };
 });

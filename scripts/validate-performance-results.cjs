@@ -4,7 +4,18 @@ const { validSummary, engineErrors, runValidatorCli } = require('./lib/result-va
 
 const METRICS = ['parse_ms', 'load_ms', 'render_ms', 'serialize_ms'];
 function validEngineIdentity(value) {
-  return value && typeof value === 'object' && value.product === 'Acorde Composer' && typeof value.commit === 'string' && /^[0-9a-f]{7,64}$/i.test(value.commit) && value.clean === true && typeof value.binary === 'string' && value.binary.length > 0 && typeof value.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(value.sha256);
+  return (
+    value &&
+    typeof value === 'object' &&
+    value.product === 'Acorde Composer' &&
+    typeof value.commit === 'string' &&
+    /^[0-9a-f]{7,64}$/i.test(value.commit) &&
+    value.clean === true &&
+    typeof value.binary === 'string' &&
+    value.binary.length > 0 &&
+    typeof value.sha256 === 'string' &&
+    /^[0-9a-f]{64}$/i.test(value.sha256)
+  );
 }
 function validEnvironment(value) {
   return value && typeof value === 'object' && ['platform', 'arch', 'os_release', 'node'].every((key) => typeof value[key] === 'string' && value[key].length > 0);
@@ -34,8 +45,21 @@ function validatePerformanceResults(inputPath = path.resolve('qa/performance-ben
         errors.push(`${metric} summary is invalid: ${profile.id}`);
       }
     }
-    if (!profile.harness_memory || !Number.isInteger(profile.harness_memory.rss_before_bytes) || !Number.isInteger(profile.harness_memory.rss_after_bytes) || !Number.isInteger(profile.harness_memory.rss_delta_bytes)) errors.push(`harness memory evidence is invalid: ${profile.id}`);
-    if (!profile.harness_cpu || !Number.isInteger(profile.harness_cpu.user_us) || !Number.isInteger(profile.harness_cpu.system_us) || profile.harness_cpu.user_us < 0 || profile.harness_cpu.system_us < 0) errors.push(`harness CPU evidence is invalid: ${profile.id}`);
+    if (
+      !profile.harness_memory ||
+      !Number.isInteger(profile.harness_memory.rss_before_bytes) ||
+      !Number.isInteger(profile.harness_memory.rss_after_bytes) ||
+      !Number.isInteger(profile.harness_memory.rss_delta_bytes)
+    )
+      errors.push(`harness memory evidence is invalid: ${profile.id}`);
+    if (
+      !profile.harness_cpu ||
+      !Number.isInteger(profile.harness_cpu.user_us) ||
+      !Number.isInteger(profile.harness_cpu.system_us) ||
+      profile.harness_cpu.user_us < 0 ||
+      profile.harness_cpu.system_us < 0
+    )
+      errors.push(`harness CPU evidence is invalid: ${profile.id}`);
   }
   return { valid: errors.length === 0, profileCount: Array.isArray(input?.profiles) ? input.profiles.length : 0, errors };
 }

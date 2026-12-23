@@ -22,7 +22,6 @@ if (!fs.existsSync(path.join(srcDir, 'engine/pkg/acorde_composer_engine_wasm_bg.
   throw new Error('Engine WASM is missing. Run `npm run build:engine-wasm` first.');
 }
 
-
 (async () => {
   const { server, url: base } = await startStaticServer(srcDir);
   const browser = await chromium.launch();
@@ -32,26 +31,33 @@ if (!fs.existsSync(path.join(srcDir, 'engine/pkg/acorde_composer_engine_wasm_bg.
     page.on('pageerror', (error) => errors.push(error.message));
     // Any same-origin page works as a host for the module import; a 404 page keeps it blank.
     await page.goto(`${base}/__blank`);
-    const result = await page.evaluate(async ({ base, xml }) => {
-      const { createEngineClient } = await import(`${base}/engine/engine-client.js`);
-      const engine = createEngineClient({ workerUrl: `${base}/engine/engine-worker.js` });
-      const out = {};
-      out.ready = await engine.request({ op: 'inspect_engine' });
-      const score = await engine.request({ op: 'parse_musicxml', xml });
-      out.parsed = typeof score === 'object';
-      await engine.request({ op: 'load_score', score });
-      const svg = await engine.request({ op: 'render_current', width: 800 });
-      out.svg = typeof svg === 'string' ? svg.startsWith('<svg') || svg.includes('<svg') : JSON.stringify(svg).includes('<svg');
-      const midi = await engine.request({ op: 'serialize_midi', score });
-      const bytes = Uint8Array.from(Array.isArray(midi) ? midi : midi.data || []);
-      out.midiBytes = bytes.length;
-      const reparsed = await engine.request({ op: 'parse_midi' }, bytes);
-      out.midiParsed = typeof reparsed === 'object';
-      try { await engine.request({ op: 'inspect_soundfont', path: '/x.sf2', max_bytes: 1, provider_version: '1' }); out.pathRejected = false; }
-      catch (error) { out.pathRejected = error.message; }
-      engine.close();
-      return out;
-    }, { base, xml: FIXTURE });
+    const result = await page.evaluate(
+      async ({ base, xml }) => {
+        const { createEngineClient } = await import(`${base}/engine/engine-client.js`);
+        const engine = createEngineClient({ workerUrl: `${base}/engine/engine-worker.js` });
+        const out = {};
+        out.ready = await engine.request({ op: 'inspect_engine' });
+        const score = await engine.request({ op: 'parse_musicxml', xml });
+        out.parsed = typeof score === 'object';
+        await engine.request({ op: 'load_score', score });
+        const svg = await engine.request({ op: 'render_current', width: 800 });
+        out.svg = typeof svg === 'string' ? svg.startsWith('<svg') || svg.includes('<svg') : JSON.stringify(svg).includes('<svg');
+        const midi = await engine.request({ op: 'serialize_midi', score });
+        const bytes = Uint8Array.from(Array.isArray(midi) ? midi : midi.data || []);
+        out.midiBytes = bytes.length;
+        const reparsed = await engine.request({ op: 'parse_midi' }, bytes);
+        out.midiParsed = typeof reparsed === 'object';
+        try {
+          await engine.request({ op: 'inspect_soundfont', path: '/x.sf2', max_bytes: 1, provider_version: '1' });
+          out.pathRejected = false;
+        } catch (error) {
+          out.pathRejected = error.message;
+        }
+        engine.close();
+        return out;
+      },
+      { base, xml: FIXTURE },
+    );
     assert.deepEqual(result.ready, { ready: true });
     assert.equal(result.parsed, true);
     assert.equal(result.svg, true, 'render_current returns SVG');
@@ -64,4 +70,7 @@ if (!fs.existsSync(path.join(srcDir, 'engine/pkg/acorde_composer_engine_wasm_bg.
     await browser.close();
     server.close();
   }
-})().catch((error) => { console.error(error); process.exit(1); });
+})().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

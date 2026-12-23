@@ -15,7 +15,9 @@ const { binary: command, identity } = verifiedEngineBinary({ root });
 const args = [];
 const child = spawn(command, args, { cwd: root, stdio: ['pipe', 'pipe', 'inherit'] });
 const pending = [];
-const failPending = (message) => { while (pending.length) pending.shift().reject(new Error(message)); };
+const failPending = (message) => {
+  while (pending.length) pending.shift().reject(new Error(message));
+};
 const output = readline.createInterface({ input: child.stdout });
 output.on('line', (line) => {
   const item = pending.shift();
@@ -23,14 +25,23 @@ output.on('line', (line) => {
   try {
     const response = JSON.parse(line);
     response.ok ? item.resolve(response.result) : item.reject(new Error(response.error || 'engine request failed'));
-  } catch (error) { item.reject(error); }
+  } catch (error) {
+    item.reject(error);
+  }
 });
-const call = (request) => new Promise((resolve, reject) => { pending.push({ resolve, reject }); child.stdin.write(`${JSON.stringify(request)}\n`); });
+const call = (request) =>
+  new Promise((resolve, reject) => {
+    pending.push({ resolve, reject });
+    child.stdin.write(`${JSON.stringify(request)}\n`);
+  });
 child.on('error', (error) => failPending(`engine failed to start: ${error.message}`));
 child.on('exit', () => failPending('engine exited before completing the benchmark'));
 const percentile = (values, fraction) => values[Math.min(values.length - 1, Math.floor(values.length * fraction))];
 const elapsed = (start) => performance.now() - start;
-const summarize = (values) => { const sorted = values.slice().sort((left, right) => left - right); return { p50: Number(percentile(sorted, 0.5).toFixed(3)), p95: Number(percentile(sorted, 0.95).toFixed(3)), max: Number(sorted.at(-1).toFixed(3)) }; };
+const summarize = (values) => {
+  const sorted = values.slice().sort((left, right) => left - right);
+  return { p50: Number(percentile(sorted, 0.5).toFixed(3)), p95: Number(percentile(sorted, 0.95).toFixed(3)), max: Number(sorted.at(-1).toFixed(3)) };
+};
 
 (async () => {
   const samples = { parse: [], load: [], render: [], serialize: [] };
@@ -52,6 +63,22 @@ const summarize = (values) => { const sorted = values.slice().sort((left, right)
   }
   const memoryAfter = process.memoryUsage().rss;
   const cpuAfter = process.cpuUsage(cpuBefore);
-  process.stdout.write(JSON.stringify({ input: path.relative(root, inputPath), iterations, engine_identity: identity, parse_ms: summarize(samples.parse), load_ms: summarize(samples.load), render_ms: summarize(samples.render), serialize_ms: summarize(samples.serialize), harness_memory: { rss_before_bytes: memoryBefore, rss_after_bytes: memoryAfter, rss_delta_bytes: memoryAfter - memoryBefore }, harness_cpu: { user_us: cpuAfter.user, system_us: cpuAfter.system } }) + '\n');
+  process.stdout.write(
+    JSON.stringify({
+      input: path.relative(root, inputPath),
+      iterations,
+      engine_identity: identity,
+      parse_ms: summarize(samples.parse),
+      load_ms: summarize(samples.load),
+      render_ms: summarize(samples.render),
+      serialize_ms: summarize(samples.serialize),
+      harness_memory: { rss_before_bytes: memoryBefore, rss_after_bytes: memoryAfter, rss_delta_bytes: memoryAfter - memoryBefore },
+      harness_cpu: { user_us: cpuAfter.user, system_us: cpuAfter.system },
+    }) + '\n',
+  );
   child.stdin.end();
-})().catch((error) => { process.stderr.write(`benchmark failed: ${error.message}\n`); child.kill(); process.exitCode = 1; });
+})().catch((error) => {
+  process.stderr.write(`benchmark failed: ${error.message}\n`);
+  child.kill();
+  process.exitCode = 1;
+});

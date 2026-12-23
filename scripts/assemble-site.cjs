@@ -45,7 +45,8 @@ fs.cpSync(path.join(root, 'src'), path.join(site, 'app'), {
 });
 const swPath = path.join(site, 'app/sw.js');
 const appDir = path.join(site, 'app');
-const appFiles = fs.readdirSync(appDir, { recursive: true, withFileTypes: true })
+const appFiles = fs
+  .readdirSync(appDir, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
   .map((entry) => path.relative(appDir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
   .filter((file) => file !== 'sw.js')
@@ -55,11 +56,17 @@ const appFiles = fs.readdirSync(appDir, { recursive: true, withFileTypes: true }
   .sort();
 // Directory URLs are what the browser actually navigates to.
 const precache = ['./', 'playground/', ...appFiles];
-fs.writeFileSync(swPath, fs.readFileSync(swPath, 'utf8')
-  .replace('__BUILD_ID__', buildId)
-  .replace('/* __PRECACHE__ */', precache.map((file) => JSON.stringify(file)).join(', ')));
+fs.writeFileSync(
+  swPath,
+  fs
+    .readFileSync(swPath, 'utf8')
+    .replace('__BUILD_ID__', buildId)
+    .replace('/* __PRECACHE__ */', precache.map((file) => JSON.stringify(file)).join(', ')),
+);
 fs.cpSync(path.join(root, 'playground'), path.join(site, 'playground'), { recursive: true });
-fs.writeFileSync(path.join(site, 'index.html'), `<!doctype html>
+fs.writeFileSync(
+  path.join(site, 'index.html'),
+  `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
@@ -69,6 +76,7 @@ fs.writeFileSync(path.join(site, 'index.html'), `<!doctype html>
   </head>
   <body><p><a href="./app/">Open Acorde Composer</a></p></body>
 </html>
-`);
+`,
+);
 fs.writeFileSync(path.join(site, '.nojekyll'), '');
 console.log(`Assembled site (${buildId}): ${site}`);

@@ -7,12 +7,16 @@ const { verifyArtifactManifest } = require('../lib/distribution-readiness.cjs');
 const { validateReleaseQaReportSchema, verifyReleaseQaReport } = require('../lib/release-qa.cjs');
 
 const RELEASE_EVIDENCE_SCHEMA_VERSION = 1;
-function digest(value) { return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex'); }
+function digest(value) {
+  return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
+}
 function verifyReportDigest(report) {
   const { reportDigest, ...body } = report && typeof report === 'object' ? report : {};
   return typeof reportDigest === 'string' && reportDigest === digest(body);
 }
-function readJson(file) { return JSON.parse(fs.readFileSync(file, 'utf8')); }
+function readJson(file) {
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
 
 function validateReleaseEvidence({ manifestPath, candidateGatePath, reportPath, currentCommit = null, currentVersion = null } = {}) {
   const diagnostics = [];
@@ -33,14 +37,31 @@ function validateReleaseEvidence({ manifestPath, candidateGatePath, reportPath, 
   if (report.artifactManifest?.digest !== manifest.digest) diagnostics.push('release-qa-manifest-mismatch');
   if (report.candidateGate?.commit !== candidate.commit || report.candidateGate?.version !== candidate.version) diagnostics.push('release-qa-candidate-mismatch');
   const releaseReadiness = verifyReleaseQaReport(report);
-  return { schemaVersion: RELEASE_EVIDENCE_SCHEMA_VERSION, valid: diagnostics.length === 0, ready: releaseReadiness.valid, version, commit, manifestDigest: manifest.digest, candidateDigest: digest(candidate), reportDigest: digest(report), diagnostics };
+  return {
+    schemaVersion: RELEASE_EVIDENCE_SCHEMA_VERSION,
+    valid: diagnostics.length === 0,
+    ready: releaseReadiness.valid,
+    version,
+    commit,
+    manifestDigest: manifest.digest,
+    candidateDigest: digest(candidate),
+    reportDigest: digest(report),
+    diagnostics,
+  };
 }
 
 if (require.main === module) {
   try {
     const args = process.argv.slice(2);
-    const option = (name, fallback) => { const index = args.indexOf(name); return index >= 0 && args[index + 1] ? args[index + 1] : fallback; };
-    const result = validateReleaseEvidence({ manifestPath: option('--manifest', path.resolve('dist/release-artifact-manifest.json')), candidateGatePath: option('--candidate-gate', path.resolve('dist/candidate-gate.json')), reportPath: option('--report', path.resolve('dist/release-qa-report.json')) });
+    const option = (name, fallback) => {
+      const index = args.indexOf(name);
+      return index >= 0 && args[index + 1] ? args[index + 1] : fallback;
+    };
+    const result = validateReleaseEvidence({
+      manifestPath: option('--manifest', path.resolve('dist/release-artifact-manifest.json')),
+      candidateGatePath: option('--candidate-gate', path.resolve('dist/candidate-gate.json')),
+      reportPath: option('--report', path.resolve('dist/release-qa-report.json')),
+    });
     process.stdout.write(`${JSON.stringify(result)}\n`);
     if (!result.valid) process.exitCode = 1;
   } catch (error) {
