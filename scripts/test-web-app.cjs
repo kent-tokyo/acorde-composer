@@ -101,6 +101,16 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await arranged.waitForFunction(() => document.querySelector('#practice-button').textContent === '練習 70%', null, { timeout: 30_000 });
     await arranged.evaluate(() => document.querySelector('#practice-button').click());
     await arranged.waitForFunction(() => !document.querySelector('#play-button').classList.contains('playing'));
+    // Settings and history survive a reload.
+    await arranged.locator('#practice-settings-button').click();
+    assert.match(await arranged.locator('#practice-history li').first().textContent(), /最高60%/);
+    await arranged.locator('#practice-start').fill('40');
+    await arranged.locator('#practice-hand').selectOption('left');
+    await arranged.locator('#practice-apply').click();
+    await arranged.reload();
+    await arranged.locator('#practice-settings-button').click();
+    assert.equal(await arranged.locator('#practice-start').inputValue(), '40');
+    assert.equal(await arranged.locator('#practice-hand').inputValue(), 'left');
     await arranged.close();
 
     // A draft survives a tab that is closed without saving (no beforeunload).
