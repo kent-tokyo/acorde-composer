@@ -2,6 +2,13 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## Unreleased
+
+- A crafted score file can no longer stop the page while Composer checks what saving would lose.
+- An engine that stops answering is restarted and gets the open score back (undo history is lost). A score that cannot be drawn no longer replaces the open one inside the engine.
+- Compressed `.mxl` files are unpacked up to 32 MB.
+- The support bundle also removes keys such as `access_token` or `Set-Cookie`.
+
 ## 2.0.0 — 2026-12-23
 
 - Export every part at once: "All parts (ZIP)" in the export dialog writes one MusicXML or MIDI file per part.
