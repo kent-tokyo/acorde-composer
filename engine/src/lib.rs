@@ -24,7 +24,7 @@ mod pages;
 mod pdf;
 mod soundfont;
 
-use arrange::arrange;
+use arrange::{arrange, edition};
 use instrument::set_instrument;
 use pages::render_pages;
 use pdf::{export_pdf, print_config};
@@ -44,6 +44,16 @@ enum Request {
         chords: Vec<String>,
         #[serde(default)]
         simplify: bool,
+    },
+    /// A complete accordion edition of a one-staff melody in one step: left
+    /// hand, right-hand chords and fingering, bellows and register.
+    AccordionEdition {
+        score: Score,
+        bass_buttons: u16,
+        #[serde(default)]
+        right_hand_chords: bool,
+        #[serde(default)]
+        right_hand_fingering: bool,
     },
     /// Makes a part a transposing instrument (or a concert-pitch one, with 0)
     /// without changing how it sounds. See [`set_instrument`].
@@ -285,6 +295,17 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
             chords,
             simplify,
         } => arrange(&score, &preset, &chords, simplify),
+        Request::AccordionEdition {
+            score,
+            bass_buttons,
+            right_hand_chords,
+            right_hand_fingering,
+        } => edition(
+            &score,
+            bass_buttons,
+            right_hand_chords,
+            right_hand_fingering,
+        ),
         Request::InspectEngine => Ok(serde_json::json!({ "ready": true })),
         Request::ParseMusicxml { xml } => {
             let score = parse_musicxml(&xml).map_err(|error| error.to_string())?;
