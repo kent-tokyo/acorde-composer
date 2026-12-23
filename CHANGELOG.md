@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.8.0 — 2026-12-23
+
+- Playback without a SoundFont now sounds different for each instrument family (piano, accordion and organ, guitar, bass, strings, brass, winds), and sustaining instruments hold their notes.
+
 ## 2.7.0 — 2026-12-23
 
 - Arrange: one button makes a complete accordion edition of a one-staff melody (standard bass), with right-hand chords and fingering. Chords come from the score's chord symbols or are proposed from the melody.
