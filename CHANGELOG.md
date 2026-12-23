@@ -2,6 +2,13 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.2.0 — 2026-12-23
+
+- Note entry: the height you click is the pitch, in the bar's clef and key. A faint note shows it before you click.
+- Writing into a bar keeps its length, as MuseScore does: what the new note covers is replaced, and a note that does not fit is tied into the next bar.
+- Drag a note up or down to change its pitch.
+- Fixed: the arrow keys and the accidental menu added a chord note or did nothing instead of changing the note.
+
 ## 2.1.0 — 2026-12-23
 
 - Page view: the score is edited on the same pages the PDF has. Select notes and bars and add notes there. Large scores open in the continuous view; the view box at the bottom switches.
