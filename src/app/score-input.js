@@ -145,7 +145,7 @@ async function addNoteAtMeasure(measure, event) {
   };
   await attempt('入力できませんでした', () => applyCommand(command, isRest ? 'AddRest' : 'AddNote'));
 }
-function installMeasureInteractions(interactiveSvg) {
+function installMeasureInteractions(interactiveSvgs) {
   const measureHitAreas = [...$('score').querySelectorAll('.acorde-measure-hit-area')];
   measureHitAreas.forEach((measure) => {
     measure.setAttribute('tabindex', '0');
@@ -155,13 +155,15 @@ function installMeasureInteractions(interactiveSvg) {
     measure.addEventListener('click', (event) => addNoteAtMeasure(measure, event));
   });
   // Clicks that land between hit areas still count for the measure under the pointer.
-  interactiveSvg?.addEventListener('click', (event) => {
-    if (toolMode === 'select' || event.target.closest?.('[data-acorde-kind="note"], [data-acorde-kind="rest"], .acorde-measure-hit-area')) return;
-    const measure = measureHitAreas.find((candidate) => {
-      const bounds = candidate.getBoundingClientRect();
-      return event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+  interactiveSvgs.forEach((svg) => {
+    svg.addEventListener('click', (event) => {
+      if (toolMode === 'select' || event.target.closest?.('[data-acorde-kind="note"], [data-acorde-kind="rest"], .acorde-measure-hit-area')) return;
+      const measure = measureHitAreas.find((candidate) => {
+        const bounds = candidate.getBoundingClientRect();
+        return event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+      });
+      if (measure) void addNoteAtMeasure(measure, event);
     });
-    if (measure) void addNoteAtMeasure(measure, event);
   });
 }
 function installMeasureTextInteractions() {

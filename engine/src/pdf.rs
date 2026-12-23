@@ -3,7 +3,7 @@
 use acorde_core::Score;
 use acorde_layout::{PageOrientation, PaperSize, PrintConfig};
 use acorde_pdf::export_print_layout_pdf;
-use acorde_render_svg::engrave_print_pages_with_fallback_fonts;
+use acorde_render_svg::{MeasuredPrintOutput, engrave_print_pages_with_fallback_fonts};
 use base64::Engine as _;
 
 pub(crate) fn print_config(
@@ -38,12 +38,14 @@ pub(crate) fn print_config(
     Ok(config)
 }
 
-pub(crate) fn export_pdf(
+/// Lays the score out on print pages. The page view and the PDF share this, so
+/// what is edited is what is exported.
+pub(crate) fn engrave(
     score: &Score,
     mut config: PrintConfig,
     font: &[u8],
     fallback: &[u8],
-) -> Result<serde_json::Value, String> {
+) -> Result<MeasuredPrintOutput, String> {
     let fallbacks: &[&[u8]] = if fallback.is_empty() {
         &[]
     } else {
@@ -57,8 +59,17 @@ pub(crate) fn export_pdf(
         .sum::<usize>() as f32;
     config.margin_top_mm = config.margin_top_mm.max(16.0 + 6.0 * extra_title_lines);
     config.margin_left_mm = config.margin_left_mm.max(8.0);
-    let printed = engrave_print_pages_with_fallback_fonts(score, &config, font, fallbacks)
-        .map_err(|error| error.to_string())?;
+    engrave_print_pages_with_fallback_fonts(score, &config, font, fallbacks)
+        .map_err(|error| error.to_string())
+}
+
+pub(crate) fn export_pdf(
+    score: &Score,
+    config: PrintConfig,
+    font: &[u8],
+    fallback: &[u8],
+) -> Result<serde_json::Value, String> {
+    let printed = engrave(score, config, font, fallback)?;
     let pdf = export_print_layout_pdf(&printed.layout, &printed.pages, font)
         .map_err(|error| error.to_string())?;
     let pdf = finish_pdf(&pdf, &score.metadata.title)?;

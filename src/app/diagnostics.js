@@ -103,11 +103,15 @@ function showDiagnostics(report) {
     const heading = document.createElement('strong');
     heading.textContent = `${String(report?.format || 'score')} · ${diagnostics.length} diagnostic${diagnostics.length > 1 ? 's' : ''}${losses ? ` · ${losses} loss` : ''}`;
     const detail = document.createElement('span');
-    detail.textContent = window.AcordeFidelity.summarizeDiagnostics(diagnostics)
+    // Layout hints such as positions are expected to be dropped and can number
+    // in the hundreds; they come last, as one line, so real losses stay visible.
+    const layout = diagnostics.filter((item) => item?.code === 'musicxml.unsupported-render-attribute');
+    detail.textContent = window.AcordeFidelity.summarizeDiagnostics(diagnostics.filter((item) => !layout.includes(item)))
       .map(
         ({ item, count }) =>
           `[${item.severity || 'Info'}] ${item.code || 'unknown'}${count > 1 ? ` ×${count}` : ''}: ${item.loss_reason || `preserved ${item.preserved_value || 'value'}`}${count === 1 && item.source_location ? ` (${item.source_location})` : ''}`,
       )
+      .concat(layout.length ? [`レイアウト位置などの指定 ×${layout.length} は引き継ぎません（楽譜の内容は変わりません）`] : [])
       .join(' · ');
     host.append(heading, detail);
   }

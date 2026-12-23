@@ -259,6 +259,7 @@ function installStatusBar(transport) {
   viewMode.setAttribute('aria-label', 'Score view mode');
   viewMode.innerHTML = '<option value="page">Page view</option><option value="continuous">Continuous view</option>';
   viewMode.addEventListener('change', async () => {
+    chooseScoreView();
     document.querySelector('.score-area')?.classList.toggle('continuous-view', viewMode.value === 'continuous');
     viewportRenderWidth = 0;
     if (!currentScore) return;

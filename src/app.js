@@ -341,6 +341,7 @@ installUiSemantics();
 window.acorde.onMenuCommand?.(dispatchApplicationMenuCommand);
 installNewScoreDialog();
 installExportDialog();
+showStartingScore();
 // MuseScore Studio Edit/Add/Format/Tools measure operations. Command construction lives in
 // score-editing.js; work larger than Acorde's 64-operation batch limit is applied in
 // consecutive batches.

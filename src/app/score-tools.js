@@ -82,10 +82,11 @@ async function removeSelectedRange() {
   if (!range) return uiAlert(editingText('selectMeasures'));
   const commands = scoreEditing.removeRangeCommands(range, scoreMeasureCount());
   if (!commands) return uiAlert(editingText('keepOne'));
-  if (await applyCommandsInBatches(commands, 'RemoveSelectedRange')) {
-    selectedRange = null;
-    selectedAddress = null;
-  }
+  // Cleared before the edit so the redraw never highlights removed measures.
+  const kept = [selectedRange, selectedAddress];
+  selectedRange = null;
+  selectedAddress = null;
+  if (!(await applyCommandsInBatches(commands, 'RemoveSelectedRange'))) [selectedRange, selectedAddress] = kept;
 }
 async function runScoreTool(command, label) {
   if (!currentScore) return;

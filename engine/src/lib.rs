@@ -20,11 +20,13 @@ use serde::{Deserialize, Serialize};
 
 mod arrange;
 mod instrument;
+mod pages;
 mod pdf;
 mod soundfont;
 
 use arrange::arrange;
 use instrument::set_instrument;
+use pages::render_pages;
 use pdf::{export_pdf, print_config};
 
 #[derive(Debug, Deserialize)]
@@ -54,6 +56,17 @@ enum Request {
     /// fallback font (the first `font_bytes` bytes are the text font).
     ExportPdf {
         score: Score,
+        paper: String,
+        #[serde(default)]
+        landscape: bool,
+        margin_mm: f32,
+        font_bytes: usize,
+        #[serde(default)]
+        data: Vec<u8>,
+    },
+    /// Print pages of the current score as SVG. Fonts are passed as for
+    /// [`Request::ExportPdf`].
+    RenderCurrentPages {
         paper: String,
         #[serde(default)]
         landscape: bool,
@@ -249,6 +262,19 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
                 font,
                 fallback,
             )
+        }
+        Request::RenderCurrentPages {
+            paper,
+            landscape,
+            margin_mm,
+            font_bytes,
+            data,
+        } => {
+            let (font, fallback) = data
+                .split_at_checked(font_bytes)
+                .ok_or("font data is shorter than font_bytes")?;
+            let config = print_config(&paper, landscape, margin_mm)?;
+            render_pages(&current_engine(engine)?.score, config, font, fallback)
         }
         Request::ArrangementPresets => {
             serde_json::to_value(accordion_preset_capabilities()).map_err(|error| error.to_string())
@@ -606,6 +632,19 @@ fn attach_bytes(request: Request, bytes: Vec<u8>) -> Result<Request, String> {
         Request::ParseMidiReport { data } if data.is_empty() => {
             Ok(Request::ParseMidiReport { data: bytes })
         }
+        Request::RenderCurrentPages {
+            paper,
+            landscape,
+            margin_mm,
+            font_bytes,
+            data,
+        } if data.is_empty() => Ok(Request::RenderCurrentPages {
+            paper,
+            landscape,
+            margin_mm,
+            font_bytes,
+            data: bytes,
+        }),
         Request::ParseMxlReport { data } if data.is_empty() => {
             Ok(Request::ParseMxlReport { data: bytes })
         }

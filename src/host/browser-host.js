@@ -268,7 +268,7 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
     return openScoreFile(await fileFromHandle(handle), handle);
   };
   const create = async (template = 'piano', options = {}) => {
-    const xml = buildNewScoreXml(template, { fifths: options?.fifths, beats: options?.beats, beatType: options?.beatType });
+    const xml = buildNewScoreXml(template, { fifths: options?.fifths, beats: options?.beats, beatType: options?.beatType, measures: options?.measures });
     const report = await call({ op: 'parse_musicxml_report', xml });
     await call({ op: 'load_score', score: report.score });
     const svg = await call({ op: 'render_current', width: 900 });
@@ -374,6 +374,13 @@ function installBrowserHost() {
           })
         )?.name ?? null
       );
+    },
+    renderCurrentPages: async ({ pageSize = 'A4', landscape = false, margin = 0.4 } = {}) => {
+      const [font, fallback] = await pdfFonts();
+      const data = new Uint8Array(font.length + fallback.length);
+      data.set(font);
+      data.set(fallback, font.length);
+      return (await call({ op: 'render_current_pages', paper: pageSize.toLowerCase(), landscape, margin_mm: margin * 25.4, font_bytes: font.length }, data)).pages;
     },
     savePdf: async ({ score, suggestedName, pageSize = 'A4', landscape = false, margin = 0.4 } = {}) => {
       const [font, fallback] = await pdfFonts();

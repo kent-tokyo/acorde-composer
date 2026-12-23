@@ -48,6 +48,12 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     const menuLabels = await page.locator('.web-menubar .web-menubar-item').allTextContents();
     assert.ok(menuLabels.includes('File') && menuLabels.includes('Edit'), `menu bar: ${menuLabels.join(', ')}`);
 
+    // Every empty bar of the starting score can be clicked, on each line of the page.
+    await page.waitForFunction(() => {
+      const areas = [...document.querySelectorAll('#score .acorde-measure-hit-area')];
+      return areas.length === 16 && areas.every((area) => area.getBBox().width > 20);
+    });
+
     // Open a MusicXML score from File > Open… through the <input type=file> fallback.
     await page.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click()]);
@@ -56,6 +62,8 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await page.waitForSelector('#score svg [data-acorde-kind="note"]', { timeout: 30_000 });
     const notes = await page.locator('#score svg [data-acorde-kind="note"]').count();
     assert.ok(notes > 0, 'opened score renders notes');
+    // A short score opens on print pages that can be clicked.
+    await page.waitForSelector('.score-paper.page-view #score .acorde-measure-hit-area', { state: 'attached', timeout: 30_000 });
     await page.waitForFunction(() => /Ready/.test(document.querySelector('.engine-badge small')?.textContent || ''), null, { timeout: 10_000 });
 
     // Edit: transpose the first note up with the keyboard, then undo/redo through the engine.

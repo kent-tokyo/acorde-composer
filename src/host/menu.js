@@ -87,6 +87,8 @@ export function createMenuBar({ isMac = false } = {}) {
   return {
     element: bar,
     render(template) {
+      // A refresh while a menu is open (recent files, enablement) keeps it open.
+      const openLabel = bar.querySelector('[aria-expanded="true"]')?.textContent;
       close();
       bar.replaceChildren();
       for (const menu of template) {
@@ -113,6 +115,7 @@ export function createMenuBar({ isMac = false } = {}) {
         });
         bar.append(button);
       }
+      [...bar.children].find((button) => button.textContent === openLabel)?.click();
     },
   };
 }

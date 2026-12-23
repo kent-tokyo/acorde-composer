@@ -1512,3 +1512,24 @@ fn a_transposing_instrument_rewrites_notes_and_keeps_the_sound() {
     assert_eq!(sounding(&concert), sounding(&source));
     assert_eq!(concert.parts[0].staves[0].transpose_semitones, 0);
 }
+
+#[test]
+fn page_view_pages_keep_the_addresses_the_editor_needs() {
+    let score = parse_musicxml(FIXTURE).expect("fixture parses");
+    let value = render_pages(
+        &score,
+        print_config("a4", false, 10.0).unwrap(),
+        include_bytes!("../../src/fonts/NotoSans-Regular.ttf"),
+        include_bytes!("../../src/fonts/NotoSansJP-Regular.ttf"),
+    )
+    .expect("pages");
+    let page = value["pages"][0].as_str().expect("an SVG page");
+    for attribute in [
+        "data-acorde-kind=\"measure\"",
+        "data-print-measure-left",
+        "data-note-addr",
+        "class=\"acorde-staff-line\"",
+    ] {
+        assert!(page.contains(attribute), "{attribute}");
+    }
+}

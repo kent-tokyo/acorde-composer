@@ -74,6 +74,8 @@ function currentRenderOptions() {
   return window.AcordeRenderPolicy.options(available, layoutDensity);
 }
 async function renderCurrentScore() {
+  const pages = await renderPageView();
+  if (pages) return pages;
   const options = currentRenderOptions();
   return window.acorde.renderCurrent(options.width, options);
 }
@@ -134,13 +136,17 @@ function installMeasureHitAreas() {
 }
 function updateRenderedScore(svg) {
   updateEngineIndicator('ready');
-  $('score').replaceChildren(sanitizedScoreSvg(svg));
-  const interactiveSvg = $('score').querySelector('svg');
-  if (interactiveSvg) {
+  const paged = Array.isArray(svg);
+  if (paged) $('score').replaceChildren(...svg.map(sanitizedScoreSvg));
+  else $('score').replaceChildren(sanitizedScoreSvg(svg));
+  document.querySelector('.score-paper')?.classList.toggle('page-view', paged);
+  const interactiveSvgs = [...$('score').querySelectorAll(':scope > svg')];
+  interactiveSvgs.forEach((interactiveSvg, index) => {
     interactiveSvg.setAttribute('role', 'group');
-    interactiveSvg.setAttribute('aria-label', interactiveSvg.querySelector('title')?.textContent || 'Editable score');
-  }
-  installMeasureHitAreas();
+    interactiveSvg.setAttribute('aria-label', paged ? `Score page ${index + 1}` : interactiveSvg.querySelector('title')?.textContent || 'Editable score');
+  });
+  if (paged) installPageHitAreas();
+  else installMeasureHitAreas();
   playbackNoteByAddress.clear();
   highlightedPlaybackNote = null;
   highlightedPlaybackAddress = null;
@@ -150,13 +156,19 @@ function updateRenderedScore(svg) {
   renderTimeline();
   renderDocumentTabs();
   installNoteInteractions();
-  installMeasureInteractions(interactiveSvg);
+  installMeasureInteractions(interactiveSvgs);
   installMeasureTextInteractions();
   installScoreContextMenu();
   syncSelectionPlaybackControl();
   window.dispatchEvent(new Event('score-changed'));
 }
+// `svg` is the continuous drawing that came with the engine's answer.
 function commitRenderedScore(svg) {
+  if (wantsPageView()) {
+    // The old score must not stay clickable while the pages are engraved.
+    $('score').replaceChildren();
+    return renderAndUpdateCurrentScore();
+  }
   return renderCoordinator.commit(svg, updateRenderedScore);
 }
 async function renderAndUpdateCurrentScore() {
