@@ -472,3 +472,19 @@ select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 @media print { .web-menubar, .web-menu-list { display: none !important; } }
 .web-app-status { position:fixed; right:12px; bottom:12px; z-index:1000; display:flex; gap:10px; align-items:center; padding:8px 12px; border:1px solid #8886; border-radius:8px; background:Canvas; color:CanvasText; font-size:13px; box-shadow:0 2px 10px #0003; }
 @media print { .web-app-status { display:none !important; } }
+/* The score paper grows with the score. */
+.score { height:auto; min-height:255px; }
+/* Page view: each print page is its own sheet; the pages carry the titles. */
+.score-paper.page-view { max-width:840px; min-height:0; padding:0; background:transparent; box-shadow:none; }
+.score-paper.page-view .score-header, .score-paper.page-view + .score-hint, .score-paper.page-view .score-hint { display:none; }
+.score-paper.page-view .score { padding-top:0; }
+.score-paper.page-view .score svg { margin:0 auto 20px; background:#fff; color:#20283b; box-shadow:0 5px 20px #20283b1f; }
+@media print {
+  .first-use-guide { display:none !important; }
+  .score-area:has(> .page-view) { padding:0; }
+  .score-paper.page-view { padding:0; margin:0; max-width:none; }
+  /* The engraved page already has its margins: one SVG fills one sheet. */
+  .score-paper.page-view .score svg { page:score-page; display:block; width:100%; height:auto; max-height:100vh; margin:0; box-shadow:none; }
+  .score-paper.page-view .score svg + svg { break-before:page; }
+}
+@page score-page { margin:0; }

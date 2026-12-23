@@ -74,6 +74,8 @@ function currentRenderOptions() {
   return window.AcordeRenderPolicy.options(available, layoutDensity);
 }
 async function renderCurrentScore() {
+  const pages = await renderPageView();
+  if (pages) return pages;
   const options = currentRenderOptions();
   return window.acorde.renderCurrent(options.width, options);
 }
@@ -134,13 +136,18 @@ function installMeasureHitAreas() {
 }
 function updateRenderedScore(svg) {
   updateEngineIndicator('ready');
-  $('score').replaceChildren(sanitizedScoreSvg(svg));
-  const interactiveSvg = $('score').querySelector('svg');
-  if (interactiveSvg) {
-    interactiveSvg.setAttribute('role', 'group');
-    interactiveSvg.setAttribute('aria-label', interactiveSvg.querySelector('title')?.textContent || 'Editable score');
-  }
-  installMeasureHitAreas();
+  const paged = Array.isArray(svg);
+  if (paged) $('score').replaceChildren(...svg.map(sanitizedScoreSvg));
+  else $('score').replaceChildren(sanitizedScoreSvg(svg));
+  document.querySelector('.score-paper')?.classList.toggle('page-view', paged);
+  $('score')
+    .querySelectorAll(':scope > svg')
+    .forEach((interactiveSvg, index) => {
+      interactiveSvg.setAttribute('role', 'group');
+      interactiveSvg.setAttribute('aria-label', paged ? `Score page ${index + 1}` : interactiveSvg.querySelector('title')?.textContent || 'Editable score');
+    });
+  if (paged) installPageHitAreas();
+  else installMeasureHitAreas();
   playbackNoteByAddress.clear();
   highlightedPlaybackNote = null;
   highlightedPlaybackAddress = null;
@@ -372,14 +379,18 @@ function updateRenderedScore(svg) {
     });
     measure.addEventListener('click', (event) => addAtMeasure(measure, event));
   });
-  interactiveSvg?.addEventListener('click', (event) => {
-    if (toolMode === 'select' || event.target.closest?.('[data-acorde-kind="note"], [data-acorde-kind="rest"], .acorde-measure-hit-area')) return;
-    const measure = measureHitAreas.find((candidate) => {
-      const bounds = candidate.getBoundingClientRect();
-      return event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
-    });
-    if (measure) void addAtMeasure(measure, event);
-  });
+  $('score')
+    .querySelectorAll(':scope > svg')
+    .forEach((page) =>
+      page.addEventListener('click', (event) => {
+        if (toolMode === 'select' || event.target.closest?.('[data-acorde-kind="note"], [data-acorde-kind="rest"], .acorde-measure-hit-area')) return;
+        const measure = measureHitAreas.find((candidate) => {
+          const bounds = candidate.getBoundingClientRect();
+          return event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+        });
+        if (measure) void addAtMeasure(measure, event);
+      }),
+    );
   $('score')
     .querySelectorAll('[data-acorde-kind="measure-text"]')
     .forEach((text) => {

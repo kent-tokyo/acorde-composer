@@ -56,6 +56,9 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await page.waitForSelector('#score svg [data-acorde-kind="note"]', { timeout: 30_000 });
     const notes = await page.locator('#score svg [data-acorde-kind="note"]').count();
     assert.ok(notes > 0, 'opened score renders notes');
+    // A short score opens on print pages that can be clicked.
+    assert.ok((await page.locator('.score-paper.page-view #score > svg').count()) > 0, 'page view shows print pages');
+    assert.ok((await page.locator('#score .acorde-measure-hit-area').count()) > 0, 'print pages have bar click areas');
     await page.waitForFunction(() => /Ready/.test(document.querySelector('.engine-badge small')?.textContent || ''), null, { timeout: 10_000 });
 
     // Edit: transpose the first note up with the keyboard, then undo/redo through the engine.

@@ -2,8 +2,13 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
-## Unreleased
+## 2.1.0 — 2026-12-23
 
+- Page view: the score is edited on the same pages the PDF has. Select notes and bars and add notes there. Large scores open in the continuous view; the view box at the bottom switches.
+- The app starts on an empty 16-bar score instead of a sample picture.
+- Fixed: the score could run off its paper, and the header showed "Piano solo" and "Moderato" for every score.
+- Layout positions that are not kept are summed up in one line, so real losses stay visible.
+- Opening a menu right after start no longer closes it on its own.
 - A crafted score file can no longer stop the page while Composer checks what saving would lose.
 - An engine that stops answering is restarted and gets the open score back (undo history is lost). A score that cannot be drawn no longer replaces the open one inside the engine.
 - Compressed `.mxl` files are unpacked up to 32 MB.

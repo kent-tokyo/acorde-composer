@@ -1,0 +1,92 @@
+// The page view: the score laid out on print pages, exactly as the PDF has it.
+
+// Engraving costs about 30 ms a measure and staff on a dense score, so longer
+// scores open in the faster continuous view until the user picks otherwise.
+const PAGE_VIEW_LIMIT = 200;
+let scoreViewChosen = false;
+
+function chooseScoreView() {
+  scoreViewChosen = true;
+}
+function wantsPageView() {
+  const select = $('score-view-mode');
+  if (!select || !currentScore) return false;
+  if (!scoreViewChosen) {
+    const staffMeasures = currentScore.parts.reduce((total, part) => total + part.staves.reduce((sum, staff) => sum + staff.measures.length, 0), 0);
+    select.value = staffMeasures <= PAGE_VIEW_LIMIT ? 'page' : 'continuous';
+    document.querySelector('.score-area')?.classList.toggle('continuous-view', select.value === 'continuous');
+  }
+  return select.value === 'page';
+}
+// Resolves to the page SVGs, or null when the continuous view should draw
+// instead (chosen, or a score the print engraver cannot lay out).
+async function renderPageView() {
+  if (!wantsPageView()) return null;
+  const sizes = { a4: 'A4', letter: 'Letter', compact: 'A5' };
+  const margins = { standard: 0.4, narrow: 0.2, wide: 0.7 };
+  try {
+    return await window.acorde.renderCurrentPages({
+      pageSize: sizes[$('page-preset')?.value] || 'A4',
+      landscape: $('page-orientation')?.value === 'landscape',
+      margin: margins[$('page-margin')?.value] || 0.4,
+    });
+  } catch (error) {
+    console.warn(`page view unavailable: ${userFacingError(error)}`);
+    return null;
+  }
+}
+// The app starts on a real, empty score, so the first click can already edit.
+async function showStartingScore() {
+  try {
+    const result = await window.acorde.newScore('piano', { measures: 16 });
+    // A file opened or a draft restored in the meantime wins.
+    if (currentScore) return;
+    currentScore = result.score;
+    updateScoreHeader();
+    await renderAndUpdateCurrentScore();
+    $('file-name').textContent = 'Untitled score';
+  } catch (error) {
+    console.warn(`starting score unavailable: ${userFacingError(error)}`);
+  }
+}
+// Print pages carry no click areas, so each measure gets one from its staff
+// lines: from its left edge to the next measure's (or the end of the staff).
+function installPageHitAreas() {
+  $('score')
+    .querySelectorAll(':scope > svg')
+    .forEach((page) => {
+      const staves = [...page.querySelectorAll('.acorde-staff')].map((staff) => {
+        const lines = [...staff.querySelectorAll(':scope > .acorde-staff-line')];
+        const ys = lines.map((line) => Number(line.getAttribute('y1')));
+        return { x1: Number(lines[0]?.getAttribute('x1')), x2: Number(lines[0]?.getAttribute('x2')), top: Math.min(...ys), bottom: Math.max(...ys), measures: [] };
+      });
+      const markers = [...page.querySelectorAll('[data-acorde-kind="measure"]')];
+      // Read every box before inserting: a read after a write forces a layout.
+      const boxes = markers.map((marker) => marker.getBBox());
+      markers.forEach((marker, index) => {
+        const left = Number(marker.dataset.printMeasureLeft);
+        const middle = boxes[index].y + boxes[index].height / 2;
+        const candidates = staves.filter((staff) => left >= staff.x1 - 1 && left < staff.x2);
+        const distance = (staff) => Math.abs((staff.top + staff.bottom) / 2 - middle);
+        const staff = candidates.sort((a, b) => distance(a) - distance(b))[0];
+        staff?.measures.push({ marker, left });
+      });
+      staves.forEach((staff) => {
+        staff.measures.sort((a, b) => a.left - b.left);
+        staff.measures.forEach(({ marker, left }, index) => {
+          const area = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          area.setAttribute('class', 'acorde-measure-hit-area');
+          for (const [name, value] of Object.entries({ 'data-acorde-kind': 'measure', 'data-part': marker.dataset.part, 'data-staff': marker.dataset.staff, 'data-measure': marker.dataset.measure }))
+            area.setAttribute(name, value);
+          const space = (staff.bottom - staff.top) / 4;
+          area.setAttribute('x', String(left));
+          area.setAttribute('y', String(staff.top - space * 2));
+          area.setAttribute('width', String((staff.measures[index + 1]?.left ?? staff.x2) - left));
+          area.setAttribute('height', String(staff.bottom - staff.top + space * 4));
+          area.setAttribute('fill', 'transparent');
+          area.setAttribute('pointer-events', 'all');
+          marker.parentNode.insertBefore(area, marker);
+        });
+      });
+    });
+}
