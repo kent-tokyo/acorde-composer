@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.4.0 — 2026-12-23
+
+- Long scores redraw faster after an edit: checking the drawing before it is shown takes about a third of the time.
+- The measured comparison with music21, MuseScore 3 and Verovio, and the scripts that reproduce it, are in the repository (docs/competitor-comparison.md).
+
 ## 2.3.0 — 2026-12-23
 
 - Accordion palette: open, close and change bellows marks, and register switches, placed at the selected note's beat. Choosing a mark that is there removes it.
