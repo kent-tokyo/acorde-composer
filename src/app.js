@@ -193,6 +193,7 @@ window.addEventListener('beforeunload', (event) => {
   audioBackend.dispose();
 });
 installMetadataFields();
+installInstrumentApply();
 
 renderNotes();
 installActivePartControls();

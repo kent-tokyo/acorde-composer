@@ -275,6 +275,7 @@ async function runExport(formatId, partIndex = null) {
       return;
     }
     if (!format.parts) return;
+    if (partIndex === 'all-parts') return await exportAllParts(format.id);
     const part = await window.acorde.extractPart(currentScore, partIndex);
     const stem = model.safeFileStem(`${currentDocumentStem()} - ${part.parts?.[0]?.name || `Part ${partIndex + 1}`}`);
     if (format.id === 'musicxml') {
@@ -290,6 +291,24 @@ async function runExport(formatId, partIndex = null) {
   } catch (error) {
     uiAlert(`書き出せませんでした: ${userFacingError(error)}`);
   }
+}
+// One file per part, in one archive.
+async function exportAllParts(formatId) {
+  const midi = formatId === 'midi';
+  const stems = [];
+  const files = [];
+  const diagnostics = [];
+  for (const [index, source] of currentScore.parts.entries()) {
+    const part = await window.acorde.extractPart(currentScore, index);
+    const report = midi ? await window.acorde.serializeMidiReport(part) : await window.acorde.serializeMusicxmlReport(part);
+    stems.push(window.AcordeFileIo.safeFileStem(`${currentDocumentStem()} - ${source.name || `Part ${index + 1}`}`));
+    files.push({ data: report.output });
+    diagnostics.push(...(report.diagnostics || []));
+  }
+  showDiagnostics({ format: midi ? 'midi' : 'musicxml', diagnostics });
+  const names = window.AcordeZip.uniqueNames(stems, midi ? 'mid' : 'musicxml');
+  const data = window.AcordeZip.zip(files.map((file, index) => ({ name: names[index], data: file.data })));
+  await window.acorde.saveArchive({ suggestedName: `${currentDocumentStem()} - parts.zip`, data });
 }
 function installNewScoreDialog() {
   const model = window.AcordeFileIo;

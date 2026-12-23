@@ -1460,3 +1460,55 @@ fn rejects_an_unknown_chord_name() {
     .expect_err("unknown chord");
     assert!(error.contains("measure 1"), "{error}");
 }
+
+#[test]
+fn a_transposing_instrument_rewrites_notes_and_keeps_the_sound() {
+    let source = parse_musicxml(FIXTURE).expect("fixture parses");
+    let sounding = |score: &Score| {
+        score.parts[0].staves[0]
+            .measures
+            .iter()
+            .flat_map(|measure| &measure.voices)
+            .flatten()
+            .flat_map(|note| &note.pitches)
+            .map(|pitch| {
+                i32::from(pitch.to_midi()) + i32::from(score.parts[0].staves[0].transpose_semitones)
+            })
+            .collect::<Vec<_>>()
+    };
+    let change = |score: Score, semitones: i8| -> Score {
+        let value = handle(
+            Request::SetInstrument {
+                score,
+                part_index: 0,
+                semitones,
+            },
+            &mut None,
+        )
+        .expect("instrument changes");
+        serde_json::from_value(value).expect("a score")
+    };
+    let clarinet = change(source.clone(), -2);
+    assert_eq!(sounding(&clarinet), sounding(&source));
+    let written = clarinet.parts[0].staves[0].measures[0]
+        .key_sig
+        .as_ref()
+        .expect("written key");
+    assert_eq!(
+        written.fifths,
+        source.settings.key_signature.fifths + 2,
+        "B flat instruments read two sharps more"
+    );
+    assert_eq!(
+        clarinet.settings.key_signature.fifths,
+        source.settings.key_signature.fifths
+    );
+    // It survives MusicXML and can be turned back into concert pitch.
+    let xml = serialize_musicxml(&clarinet).expect("serializes");
+    let reopened = parse_musicxml(&xml).expect("reopens");
+    assert_eq!(reopened.parts[0].staves[0].transpose_semitones, -2);
+    assert_eq!(sounding(&reopened), sounding(&source));
+    let concert = change(clarinet, 0);
+    assert_eq!(sounding(&concert), sounding(&source));
+    assert_eq!(concert.parts[0].staves[0].transpose_semitones, 0);
+}

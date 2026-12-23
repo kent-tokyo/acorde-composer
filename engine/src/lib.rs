@@ -19,10 +19,12 @@ use acorde_soundfont::{
 use serde::{Deserialize, Serialize};
 
 mod arrange;
+mod instrument;
 mod pdf;
 mod soundfont;
 
 use arrange::arrange;
+use instrument::set_instrument;
 use pdf::{export_pdf, print_config};
 
 #[derive(Debug, Deserialize)]
@@ -40,6 +42,13 @@ enum Request {
         chords: Vec<String>,
         #[serde(default)]
         simplify: bool,
+    },
+    /// Makes a part a transposing instrument (or a concert-pitch one, with 0)
+    /// without changing how it sounds. See [`set_instrument`].
+    SetInstrument {
+        score: Score,
+        part_index: usize,
+        semitones: i8,
     },
     /// Vector PDF of the whole score. `data` holds the text font followed by the
     /// fallback font (the first `font_bytes` bytes are the text font).
@@ -315,6 +324,12 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
             )
             .map_err(|error| error.to_string())
         }
+        Request::SetInstrument {
+            score,
+            part_index,
+            semitones,
+        } => serde_json::to_value(set_instrument(score, part_index, semitones)?)
+            .map_err(|error| error.to_string()),
         Request::ReplaceScore { .. } => Err("replace_score needs an engine session".to_string()),
         Request::LoadScore { score } => {
             let mut next = ScoreEngine::new();
