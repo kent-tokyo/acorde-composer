@@ -180,7 +180,7 @@ function installBrowserHost() {
       return true;
     },
     arrangementPresets: () => call({ op: 'arrangement_presets' }),
-    arrangeScore: ({ score, preset, chords }) => call({ op: 'arrange', score, preset, chords }),
+    arrangeScore: ({ score, preset, chords, simplify = false }) => call({ op: 'arrange', score, preset, chords, simplify }),
     newScore: async (template = 'piano', options = {}) => {
       const xml = buildNewScoreXml(template, { fifths: options?.fifths, beats: options?.beats, beatType: options?.beatType });
       const report = await call({ op: 'parse_musicxml_report', xml });

@@ -2,6 +2,12 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.9.0 — 2026-12-23
+
+- Arranging reads sevenths, diminished, augmented, sus, add9, sixth and slash chords from the score and the chord box, and several chords in one measure.
+- A chord the preset cannot play (standard bass has only major, minor and seventh chords) is no longer changed silently: replacing it is a checkbox, and each replacement is listed.
+- Up to three candidates can be kept and compared by ear before applying one.
+
 ## 1.8.0 — 2026-12-23
 
 - Acorde 3.4.0: secondary and third-level beams and arpeggios now survive saving (all of them on the six test scores).
