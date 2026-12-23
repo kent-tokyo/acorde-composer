@@ -13,6 +13,7 @@ Choose the shortest document that answers the question. Public claims must match
 
 - [Feature matrix](feature-matrix.md): implemented behavior and open validation boundaries
 - [Evidence index](evidence-index.md): code, tests, fixtures, and artifact links
+- [Competitor comparison](competitor-comparison.md): measured round trip and speed against music21, MuseScore and Verovio
 - [Release QA](../qa/README.md): 20-scenario result and evidence rules
 - [AI proposal safety](ai-proposal-safety.md): provider and command-review boundary
 - [Demo score](demo-score.md): reproducible multi-voice walkthrough
