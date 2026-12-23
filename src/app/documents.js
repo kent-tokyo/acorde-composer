@@ -69,15 +69,13 @@ function installPartExport() {
   $('score-meta').insertBefore(button, $('mixer-button'));
   button.addEventListener('click', async () => {
     if (!currentScore) return;
-    try {
+    await attempt('パートを書き出せませんでした', async () => {
       const part = await window.acorde.extractPart(currentScore, activePartIndex);
       const report = await window.acorde.serializeMusicxmlReport(part);
       showDiagnostics(report);
       const saved = await window.acorde.saveScore({ suggestedName: `${part.parts[0]?.name || 'part'}.musicxml`, content: report.output });
       if (saved) $('file-name').textContent = saved.split('/').pop();
-    } catch (error) {
-      uiAlert(`パートを書き出せませんでした: ${userFacingError(error)}`);
-    }
+    });
   });
 }
 function installPartMidiExport() {
@@ -88,15 +86,13 @@ function installPartMidiExport() {
   $('score-meta').insertBefore(button, $('mixer-button'));
   button.addEventListener('click', async () => {
     if (!currentScore) return;
-    try {
+    await attempt('パートMIDIを書き出せませんでした', async () => {
       const part = await window.acorde.extractPart(currentScore, activePartIndex);
       const report = await window.acorde.serializeMidiReport(part);
       showDiagnostics(report);
       const saved = await window.acorde.saveMidi({ suggestedName: `${part.parts[0]?.name || 'part'}.mid`, data: report.output });
       if (saved) $('file-name').textContent = saved.split('/').pop();
-    } catch (error) {
-      uiAlert(`パートMIDIを書き出せませんでした: ${userFacingError(error)}`);
-    }
+    });
   });
 }
 function installAbcExport() {
@@ -108,14 +104,12 @@ function installAbcExport() {
   actions.insertBefore(button, $('midi-save-button'));
   button.addEventListener('click', async () => {
     if (!currentScore) return;
-    try {
+    await attempt('ABCを書き出せませんでした', async () => {
       const report = addComposerAbcExportWarnings(await window.acorde.serializeAbcReport(currentScore), currentScore);
       showDiagnostics(report);
       const saved = await window.acorde.saveScore({ suggestedName: 'morning-sketch.abc', content: report.output });
       if (saved) $('file-name').textContent = saved.split(/[\\/]/).pop();
-    } catch (error) {
-      uiAlert(`ABCを書き出せませんでした: ${userFacingError(error)}`);
-    }
+    });
   });
 }
 async function offerRecovery() {
@@ -136,10 +130,7 @@ function applyOpenedScoreResult(result) {
   currentScore = result.score;
   selectedAddress = null;
   selectedRange = null;
-  history.past.length = 0;
-  history.future.length = 0;
-  scoreCommands.length = 0;
-  updateHistory();
+  resetHistory();
   updateScoreHeader();
   $('file-name').textContent = result.filePath.split(/[\\/]/).pop();
   showDiagnostics(result.report);
@@ -149,11 +140,9 @@ function applyOpenedScoreResult(result) {
 async function openRecentScoreAt(index, confirmDiscard = true) {
   if (!Number.isInteger(index) || index < 0) return;
   if (confirmDiscard && dirty && !(await uiConfirm('Discard unsaved changes and open a recent score?'))) return;
-  try {
+  await attempt('最近使った楽譜を開けませんでした', async () => {
     applyOpenedScoreResult(await window.acorde.openRecentScore(index));
-  } catch (error) {
-    uiAlert(`最近使った楽譜を開けませんでした: ${userFacingError(error)}`);
-  }
+  });
 }
 function fileIoText(key) {
   return window.AcordeFileIo?.label(key, language) || key;
@@ -163,13 +152,11 @@ function currentDocumentStem() {
 }
 async function saveDocumentCopy() {
   if (!currentScore) return uiAlert('先に楽譜を開いてください。');
-  try {
+  await attempt('コピーを保存できませんでした', async () => {
     const report = await window.acorde.serializeMusicxmlReport(currentScore);
     showDiagnostics(report);
     await window.acorde.saveDocument({ suggestedName: `${currentDocumentStem()} copy.musicxml`, content: report.output, copy: true });
-  } catch (error) {
-    uiAlert(`コピーを保存できませんでした: ${userFacingError(error)}`);
-  }
+  });
 }
 function installExportDialog() {
   const model = window.AcordeFileIo;
@@ -337,16 +324,11 @@ async function applyNewScoreSetup() {
     measures: Number($('new-score-measures')?.value),
   });
   const existing = currentScore.parts?.[0]?.staves?.[0]?.measures?.length || 1;
-  try {
+  await attempt('楽譜の初期設定を適用できませんでした', async () => {
     for (const chunk of model.chunkCommands(model.newScoreSetupCommands(setup, existing)))
       await applyCommand(chunk.length === 1 ? chunk[0] : { type: 'batch', commands: chunk, label: 'NewScoreSetup' }, 'NewScoreSetup');
-  } catch (error) {
-    uiAlert(`楽譜の初期設定を適用できませんでした: ${userFacingError(error)}`);
-  }
-  history.past.length = 0;
-  history.future.length = 0;
-  scoreCommands.length = 0;
-  updateHistory();
+  });
+  resetHistory();
   if (setup.title) $('file-name').textContent = setup.title;
   clearDirty();
 }

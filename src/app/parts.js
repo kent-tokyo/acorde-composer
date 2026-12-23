@@ -157,12 +157,10 @@ function installActivePartControls() {
     $('delete-staff-button').disabled = staffCount <= 1;
   };
   const execute = async (command, label, message) => {
-    try {
+    await attempt(message, async () => {
       await applyCommand(command, label);
       refresh();
-    } catch (error) {
-      uiAlert(`${message}: ${userFacingError(error)}`);
-    }
+    });
   };
   selector.addEventListener('change', () => {
     activePartIndex = Number(selector.value);
@@ -258,17 +256,15 @@ function installPresentationControls() {
   const pageConfig = () => `${pageNames[preset.value]} ${orientation.value}, margin ${margins[margin.value]}in`;
   svg.addEventListener('click', async () => {
     if (!currentScore) return;
-    try {
+    await attempt('SVGを書き出せませんでした', async () => {
       const output = await window.acorde.renderSvg(currentScore, presets[preset.value].width, presets[preset.value]);
       const saved = await window.acorde.saveScore({ suggestedName: `score-${preset.value}.svg`, content: output });
       if (saved) $('file-name').textContent = saved.split('/').pop();
-    } catch (error) {
-      uiAlert(`SVGを書き出せませんでした: ${userFacingError(error)}`);
-    }
+    });
   });
   pdf.addEventListener('click', async () => {
     if (!currentScore) return;
-    try {
+    await attempt('PDFを書き出せませんでした', async () => {
       showDiagnostics({ format: 'pdf', diagnostics: [{ code: 'print.page-config', severity: 'Info', preserved_value: pageConfig() }] });
       const saved = await window.acorde.savePdf({
         score: currentScore,
@@ -278,9 +274,7 @@ function installPresentationControls() {
         margin: margins[margin.value],
       });
       if (saved) $('file-name').textContent = saved.split('/').pop();
-    } catch (error) {
-      uiAlert(`PDFを書き出せませんでした: ${userFacingError(error)}`);
-    }
+    });
   });
   print.addEventListener('click', () => {
     showDiagnostics({ format: 'print', diagnostics: [{ code: 'print.page-config', severity: 'Info', preserved_value: pageConfig() }] });
@@ -305,11 +299,9 @@ function installPartGroupControl() {
     const normalized = symbol.trim().toLowerCase();
     const groupSymbol = normalized === 'brace' ? 'Brace' : normalized === 'line' ? 'Line' : normalized === 'bracket' ? 'Bracket' : null;
     if (!groupSymbol) return uiAlert('Group symbolは Bracket / Brace / Line のいずれかです。');
-    try {
-      await applyCommand({ type: 'set_part_group', group: { first_part: first - 1, last_part: last - 1, symbol: groupSymbol, barlines_connect: true } }, 'SetPartGroup');
-    } catch (error) {
-      uiAlert(`パートグループを変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('パートグループを変更できませんでした', () =>
+      applyCommand({ type: 'set_part_group', group: { first_part: first - 1, last_part: last - 1, symbol: groupSymbol, barlines_connect: true } }, 'SetPartGroup'),
+    );
   });
 }
 async function applyScoreSettingsFromButton(event) {
@@ -338,7 +330,7 @@ async function applyScoreSettingsFromButton(event) {
     semitones > 48
   )
     return;
-  try {
+  await attempt('スコア設定を変更できませんでした', async () => {
     await applyCommand(
       {
         type: 'batch',
@@ -362,20 +354,16 @@ async function applyScoreSettingsFromButton(event) {
       'UpdateScoreSettings',
     );
     $('score-settings').close();
-  } catch (error) {
-    uiAlert(`スコア設定を変更できませんでした: ${userFacingError(error)}`);
-  }
+  });
 }
 // Rewrites the active part for another instrument as one step that Undo takes back.
 async function applyInstrument() {
   if (!currentScore) return;
-  try {
+  await attempt('移調楽器への書き換えに失敗しました', async () => {
     const score = await window.acorde.setInstrument(currentScore, activePartIndex, Number($('instrument-key').value));
     $('score-settings').close();
     await replaceScore(score);
-  } catch (error) {
-    uiAlert(`移調楽器への書き換えに失敗しました: ${userFacingError(error)}`);
-  }
+  });
 }
 function installInstrumentApply() {
   $('instrument-apply').addEventListener('click', applyInstrument);
