@@ -154,8 +154,16 @@ function installBrowserHost() {
             : await call({ op: 'parse_musicxml_report', xml: content });
     if (!binary && extension !== '.abc') report = addComposerImportWarnings(report, content);
     const score = report.score;
+    // If the new score cannot be drawn, the screen keeps the old one, and the engine must too.
+    const previous = engine.sessionScore();
     await call({ op: 'load_score', score });
-    const svg = await call({ op: 'render_current', width: 900 });
+    let svg;
+    try {
+      svg = await call({ op: 'render_current', width: 900 });
+    } catch (error) {
+      if (previous) await call({ op: 'load_score', score: previous }).catch(() => {});
+      throw error;
+    }
     const isMusicXml = !binary && extension !== '.abc';
     // What writing the freshly opened score back would drop; editing is not involved.
     let losses = [];

@@ -4,7 +4,9 @@
 import init, { ComposerEngine } from './pkg/acorde_composer_engine_wasm.js';
 
 let engine = null;
-const ready = init().then(() => { engine = new ComposerEngine(); });
+const ready = init().then(() => {
+  engine = new ComposerEngine();
+});
 
 self.addEventListener('message', async (event) => {
   const { id, request, bytes } = event.data || {};
@@ -15,6 +17,7 @@ self.addEventListener('message', async (event) => {
     const response = JSON.parse(raw);
     self.postMessage({ id, ok: Boolean(response.ok), result: response.result, error: response.error });
   } catch (error) {
-    self.postMessage({ id, ok: false, error: `acorde engine worker failed: ${error?.message || error}` });
+    // A trap or an out-of-memory error can leave the WASM instance unusable.
+    self.postMessage({ id, ok: false, fatal: true, error: `acorde engine worker failed: ${error?.message || error}` });
   }
 });

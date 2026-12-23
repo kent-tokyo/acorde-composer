@@ -1,10 +1,22 @@
 // Reads the MusicXML document inside a compressed .mxl file.
-async function inflate(bytes) {
+// The engine's own limit for an unpacked entry. A few hundred KB of ZIP can
+// otherwise unpack to hundreds of MB.
+export const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
+
+async function inflate(bytes, limit) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  const chunks = [];
+  let size = 0;
+  // Leaving the loop early cancels the stream.
+  for await (const chunk of stream) {
+    size += chunk.length;
+    if (size > limit) throw new Error('the .mxl file unpacks to more than Composer reads');
+    chunks.push(chunk);
+  }
+  return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
-export async function musicXmlFromMxl(bytes) {
+export async function musicXmlFromMxl(bytes, { limit = MAX_ENTRY_BYTES } = {}) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = bytes.length - 22;
   while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end -= 1;
@@ -21,7 +33,7 @@ export async function musicXmlFromMxl(bytes) {
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
     entries.set(name, async () => {
       const data = bytes.subarray(start, start + size);
-      return decoder.decode(method === 8 ? await inflate(data) : data);
+      return decoder.decode(method === 8 ? await inflate(data, limit) : data);
     });
     offset += 46 + nameLength + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
   }
