@@ -1,4 +1,20 @@
 (function () {
+  // Harmonic strengths and envelopes per General MIDI family, so parts can be
+  // told apart without a SoundFont. `sustain` keeps the level while a key is held.
+  const VOICES = [
+    { from: 0, partials: [1, 0.5, 0.25, 0.12, 0.06], attack: 0.005, sustain: false },
+    { from: 8, partials: [1, 0, 0.3, 0, 0.15], attack: 0.003, sustain: false },
+    // Organ, accordion and harmonica: strong odd and even reed harmonics.
+    { from: 16, partials: [1, 0.7, 0.55, 0.35, 0.3, 0.2, 0.15], attack: 0.03, sustain: true },
+    { from: 24, partials: [1, 0.6, 0.35, 0.2, 0.1], attack: 0.004, sustain: false },
+    { from: 32, partials: [1, 0.4, 0.15], attack: 0.008, sustain: false },
+    { from: 40, partials: [1, 0.5, 0.33, 0.25, 0.2, 0.16], attack: 0.08, sustain: true },
+    { from: 56, partials: [1, 0.8, 0.6, 0.45, 0.3, 0.2], attack: 0.04, sustain: true },
+    { from: 64, partials: [1, 0.2, 0.5, 0.1, 0.25], attack: 0.03, sustain: true },
+    { from: 72, partials: [1, 0.15, 0.05], attack: 0.04, sustain: true },
+  ];
+  const voiceFor = (program) => (Number.isInteger(program) && program >= 0 && program < 80 ? [...VOICES].reverse().find((voice) => program >= voice.from) : null);
+
   class OscillatorAudioBackend {
     constructor() {
       this.context = null;
@@ -67,6 +83,7 @@
       this.channels.add(channelGain);
       this.channels.add(panner);
       if (channelKey !== null) this.channelBuses.set(channelKey, { gain: channelGain, panner });
+      const voice = voiceFor(channel.program);
       events.forEach((item) => {
         this.enforcePolyphony();
         if (item.decoded_sample) {
@@ -75,10 +92,20 @@
         }
         const oscillator = this.context.createOscillator();
         const gain = this.context.createGain();
-        oscillator.type = item.is_metronome ? 'square' : channel.timbre === 'triangle' ? 'triangle' : 'sine';
+        const shaped = !item.is_metronome && !channel.timbre && voice && typeof this.context.createPeriodicWave === 'function' ? voice : null;
+        if (shaped) oscillator.setPeriodicWave(this.wave(shaped));
+        else oscillator.type = item.is_metronome ? 'square' : channel.timbre === 'triangle' ? 'triangle' : 'sine';
         oscillator.frequency.value = item.is_metronome ? 1200 : 440 * 2 ** ((item.pitch_midi - 69) / 12);
-        gain.gain.setValueAtTime(Math.max(0.03, item.velocity / 1270), start + item.time_secs);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + item.time_secs + Math.max(0.04, item.duration_secs));
+        const level = Math.max(0.03, item.velocity / 1270);
+        const when = start + item.time_secs;
+        const end = when + Math.max(0.04, item.duration_secs);
+        if (shaped) {
+          const attacked = Math.min(when + shaped.attack, when + (end - when) / 2);
+          gain.gain.setValueAtTime(0.001, when);
+          gain.gain.linearRampToValueAtTime(level, attacked);
+          if (shaped.sustain) gain.gain.setValueAtTime(level, Math.max(attacked, end - 0.06));
+        } else gain.gain.setValueAtTime(level, when);
+        gain.gain.exponentialRampToValueAtTime(0.001, end);
         oscillator.connect(gain).connect(channelGain);
         oscillator.start(start + item.time_secs);
         oscillator.stop(start + item.time_secs + Math.max(0.05, item.duration_secs));
@@ -93,6 +120,15 @@
           } catch {}
         });
       });
+    }
+    wave(voice) {
+      this.waves ||= new Map();
+      if (!this.waves.has(voice)) {
+        const real = new Float32Array(voice.partials.length + 1);
+        const imag = new Float32Array([0, ...voice.partials]);
+        this.waves.set(voice, this.context.createPeriodicWave(real, imag));
+      }
+      return this.waves.get(voice);
     }
     scheduleDecodedSample(sample, event, start, destination = this.master, channelKey = null) {
       if (!this.context || !sample || !destination) return null;
@@ -213,6 +249,7 @@
       this.master = null;
       this.masterPanner = null;
       this.sampleBuffers.clear();
+      this.waves?.clear();
     }
   }
   window.AcordeAudioBackend = OscillatorAudioBackend;

@@ -356,9 +356,11 @@ const arrangeDialog = window.AcordeArrange.install({
     const context = await audioBackend.resume();
     audioBackend.setMasterControls(mixerState.master);
     const events = await window.acorde.playbackEvents(score, { bpm: Number($('bpm-select').value) || null });
+    // The accompaniment preview sounds like the part it is written for.
     audioBackend.schedule(
       events.filter((item) => !item.is_metronome),
       context.currentTime + 0.1,
+      { program: score.parts?.[0]?.midi_program },
     );
   },
   apply: async (score) => {

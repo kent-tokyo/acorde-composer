@@ -93,7 +93,7 @@ async function beginPlayback(offset = 0, selection = null, tempoOverride = null,
   });
   const hasChannelSolo = Object.values(mixerState.channels).some((channel) => channel?.solo);
   byPart.forEach((events, partIndex) => {
-    const channel = partIndex < 0 ? {} : { ...(mixerState.channels[partIndex] || {}) };
+    const channel = partIndex < 0 ? {} : { program: currentScore.parts?.[partIndex]?.midi_program, ...(mixerState.channels[partIndex] || {}) };
     if (mixerState.soloPiano && partIndex > 0) channel.mute = true;
     if (hasChannelSolo && partIndex >= 0 && !mixerState.channels[partIndex]?.solo) channel.mute = true;
     audioBackend.schedule(events, start, channel, partIndex);
