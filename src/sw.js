@@ -1,5 +1,5 @@
 // Service worker for the installed / offline web app.
-// The whole app is cached at install time (scripts/assemble-site.cjs fills in
+// The app (not the Playground engines) is cached at install time (scripts/assemble-site.cjs fills in
 // the build id and file list) and served from that cache, so it works offline
 // right after the first visit and one version's files are never mixed with
 // another's. A new version waits until the user asks for it (or every tab of
@@ -27,6 +27,12 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(caches.open(CACHE).then(async (cache) => {
     // Page URLs carry settings in the query string (the Playground).
     const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
-    return cached || fetch(request);
+    if (cached) return cached;
+    const response = await fetch(request);
+    // The Playground's engines are fetched on first use (see assemble-site.cjs).
+    if (response.ok && /\/playground\/acorde(-analysis)?-wasm\//.test(new URL(request.url).pathname)) {
+      await cache.put(request, response.clone());
+    }
+    return response;
   }));
 });

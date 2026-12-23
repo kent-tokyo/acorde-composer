@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.11.0 — 2026-12-23
+
+- Smaller first download: the Playground's engines (about 11 MB) are fetched when the Playground is first opened, so the Playground needs one online visit before it works offline.
+- The editor engine is size-optimized: 10.0 MiB to 8.25 MiB. Opening 1,000 and 10,000 measures takes the same time as before (about 1.2 s and 10 s in headless Chromium on cloud Linux).
+
 ## 1.10.0 — 2026-12-23
 
 - PDF export is finished with harumi: the file is named after the score and packed with object streams.
