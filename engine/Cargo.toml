@@ -11,7 +11,11 @@ acorde-layout = { version = "=3.4.0", path = "../acorde/crates/layout" }
 acorde-pdf = { version = "=3.4.0", path = "../acorde/crates/pdf", features = ["measured-print"] }
 acorde-render-svg = { version = "=3.4.0", path = "../acorde/crates/render-svg", features = ["font-metrics"] }
 base64 = "0.22"
-lopdf = { version = "0.48", default-features = false }
+harumi = "1.31"
 acorde-soundfont = { version = "=3.4.0", path = "../acorde/crates/soundfont", features = ["sf3-vorbis"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[dev-dependencies]
+# Rasterizes exported PDFs in tests.
+harumi = { version = "1.31", features = ["render"] }

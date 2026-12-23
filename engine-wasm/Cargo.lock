@@ -13,7 +13,7 @@ dependencies = [
  "acorde-render-svg",
  "acorde-soundfont",
  "base64",
- "lopdf",
+ "harumi",
  "serde",
  "serde_json",
 ]

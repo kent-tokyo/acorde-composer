@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 1.10.0 — 2026-12-23
+
+- PDF export is finished with harumi: the file is named after the score and packed with object streams.
+- CI reads exported PDFs back with harumi and renders them, to catch a blank page or missing Japanese glyphs.
+
 ## 1.9.0 — 2026-12-23
 
 - Arranging reads sevenths, diminished, augmented, sus, add9, sixth and slash chords from the score and the chord box, and several chords in one measure.
