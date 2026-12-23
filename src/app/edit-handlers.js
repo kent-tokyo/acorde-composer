@@ -175,7 +175,7 @@ function bindNoteTextControls() {
       return;
     }
     try {
-      await applyCommand({ type: 'add_pitch', ...noteTarget(address), pitch: { ...pitch, alter: Number($('accidental-select').value) } }, 'SetAccidental');
+      await applyCommand(window.AcordeNoteEntry.repitch(currentScore, address, { alter: Number($('accidental-select').value) }), 'SetAccidental');
     } catch (error) {
       uiAlert(`臨時記号を変更できませんでした: ${userFacingError(error)}`);
     } finally {

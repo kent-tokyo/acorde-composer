@@ -488,3 +488,5 @@ select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
   .score-paper.page-view .score svg + svg { break-before:page; }
 }
 @page score-page { margin:0; }
+.acorde-ghost-note { fill:var(--accent); opacity:.45; pointer-events:none; }
+[data-acorde-kind="note"] { touch-action:none; }

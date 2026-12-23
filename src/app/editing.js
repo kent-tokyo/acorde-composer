@@ -109,7 +109,8 @@ async function transposeSelected(semitones) {
   const pitch = item.pitches[0];
   const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[pitch.step];
   const midi = (pitch.octave + 1) * 12 + base + pitch.alter + semitones;
-  await attempt('音高を変更できませんでした', () => applyCommand({ type: 'add_pitch', ...noteTarget(address), pitch: pitchFromMidi(midi) }, 'TransposeNote'));
+  const command = window.AcordeNoteEntry.repitch(currentScore, address, pitchFromMidi(midi));
+  await attempt('音高を変更できませんでした', () => applyCommand(command, 'TransposeNote'));
 }
 async function openTransposeDialog() {
   const prompts = {

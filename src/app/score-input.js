@@ -114,37 +114,6 @@ function installNoteInteractions() {
       });
     });
 }
-// Note and rest tools: a click in a measure adds at the position nearest the pointer.
-async function addNoteAtMeasure(measure, event) {
-  if (toolMode === 'select') return;
-  event.stopPropagation();
-  if (!currentScore) return;
-  const part = Number(measure.dataset.part);
-  const staff = Number(measure.dataset.staff);
-  const measureIndex = Number(measure.dataset.measure);
-  const voices = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measureIndex]?.voices || [];
-  const voiceIndex = Math.min(activeVoiceIndex, Math.max(0, voices.length - 1));
-  const voice = voices[voiceIndex] || [];
-  const isRest = toolMode === 'rest';
-  const bounds = measure.getBoundingClientRect();
-  const ratio = bounds.width ? Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)) : 0;
-  const position = Math.round(ratio * voice.length);
-  const tuple = $('tuplet-select').value ? $('tuplet-select').value.split(':').map(Number) : null;
-  const command = {
-    type: 'add_note',
-    part_index: part,
-    staff_index: staff,
-    measure_index: measureIndex,
-    voice: voiceIndex,
-    position,
-    pitch: isRest ? null : { step: 'C', octave: 4, alter: 0 },
-    duration: engineDuration($('duration-select').value),
-    dot_count: $('dot-toggle').checked ? 1 : 0,
-    is_rest: isRest,
-    tuplet: tuple ? { actual_notes: tuple[0], normal_notes: tuple[1] } : null,
-  };
-  await attempt('入力できませんでした', () => applyCommand(command, isRest ? 'AddRest' : 'AddNote'));
-}
 function installMeasureInteractions(interactiveSvgs) {
   const measureHitAreas = [...$('score').querySelectorAll('.acorde-measure-hit-area')];
   measureHitAreas.forEach((measure) => {
