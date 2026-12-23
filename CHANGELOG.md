@@ -2,6 +2,12 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.3.0 — 2026-12-23
+
+- Accordion palette: open, close and change bellows marks, and register switches, placed at the selected note's beat. Choosing a mark that is there removes it.
+- Left-hand button chart: shows the Stradella buttons and fingers for the chord symbol at the selected note.
+- Left-hand fingering: writes the usual finger number on the selected bass or chord note.
+
 ## 2.2.0 — 2026-12-23
 
 - Note entry: the height you click is the pitch, in the bar's clef and key. A faint note shows it before you click.

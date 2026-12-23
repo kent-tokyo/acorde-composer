@@ -627,6 +627,7 @@ function groupScoreMetaControls() {
   if (settings) meta.append(settings);
 }
 function activatePaletteItem(item) {
+  if (item.command?.startsWith('accordion:')) return runAccordionAction(item.command.slice('accordion:'.length));
   if (item.command) return dispatchApplicationMenuCommand(item.command);
   const target = $(item.target);
   if (!target || target.disabled) return;

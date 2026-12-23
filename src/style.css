@@ -490,3 +490,9 @@ select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 @page score-page { margin:0; }
 .acorde-ghost-note { fill:var(--accent); opacity:.45; pointer-events:none; }
 [data-acorde-kind="note"] { touch-action:none; }
+.accordion-buttons { position:fixed; right:16px; bottom:56px; z-index:40; padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--ink); box-shadow:0 12px 32px #20283b26; font-size:11px; }
+.accordion-buttons table { border-collapse:collapse; margin-top:6px; }
+.accordion-buttons td { padding:2px 3px; text-align:center; }
+.accordion-buttons button { margin-left:12px; }
+.button-dot { display:inline-block; width:17px; height:17px; line-height:17px; border:1px solid var(--line); border-radius:50%; }
+.button-dot.pressed { background:var(--accent); border-color:var(--accent); color:#fff; }
