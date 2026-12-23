@@ -376,11 +376,7 @@ function installMuseScoreWorkspaceLayout() {
     document.querySelector('.score-area')?.classList.toggle('continuous-view', viewMode.value === 'continuous');
     viewportRenderWidth = 0;
     if (!currentScore) return;
-    try {
-      await renderAndUpdateCurrentScore();
-    } catch (error) {
-      uiAlert(`表示モードを変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('表示モードを変更できませんでした', () => renderAndUpdateCurrentScore());
   });
   transport.append(viewMode);
   const navigator = document.createElement('nav');

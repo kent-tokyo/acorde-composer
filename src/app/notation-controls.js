@@ -42,11 +42,9 @@ function installRepeatControls() {
     const measure = currentScore.parts?.[selectedAddress.part]?.staves?.[selectedAddress.staff]?.measures?.[selectedAddress.measure];
     const current = side === 'left' ? measure?.barline_left : measure?.barline_right;
     const next = current === barline ? 'Normal' : barline;
-    try {
-      await applyCommand({ type: 'set_barline', measure_index: selectedAddress.measure, side, barline: next }, next === 'Normal' ? 'ClearBarline' : 'SetBarline');
-    } catch (error) {
-      uiAlert(`反復記号を変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('反復記号を変更できませんでした', () =>
+      applyCommand({ type: 'set_barline', measure_index: selectedAddress.measure, side, barline: next }, next === 'Normal' ? 'ClearBarline' : 'SetBarline'),
+    );
   };
   start.addEventListener('click', () => apply('left', 'RepeatStart'));
   end.addEventListener('click', () => apply('right', 'RepeatEnd'));
@@ -70,11 +68,7 @@ function installNavigationControls() {
     if (value === null) return;
     const allowed = ['Segno', 'Coda', 'Fine', 'DaCapo', 'DaCapoAlFine', 'DaCapoAlCoda', 'DalSegno', 'DalSegnoAlFine', 'DalSegnoAlCoda', 'ToCoda'];
     if (value.trim() && !allowed.includes(value.trim())) return uiAlert(`Navigation markは ${allowed.join(', ')} のいずれかです。`);
-    try {
-      await applyCommand({ type: 'set_navigation_mark', measure_index: measure, mark: value.trim() || null }, 'SetNavigationMark');
-    } catch (error) {
-      uiAlert(`ナビゲーション記号を変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('ナビゲーション記号を変更できませんでした', () => applyCommand({ type: 'set_navigation_mark', measure_index: measure, mark: value.trim() || null }, 'SetNavigationMark'));
   });
   volta.addEventListener('click', async () => {
     if (!currentScore || !selectedAddress) return;
@@ -84,11 +78,7 @@ function installNavigationControls() {
     if (value === null) return;
     const number = value.trim() ? Number(value) : null;
     if (number !== null && (!Number.isInteger(number) || number < 1 || number > 8)) return uiAlert('Volta numberは1〜8の整数で入力してください。');
-    try {
-      await applyCommand({ type: 'set_volta', measure_index: measure, volta: number === null ? null : { number, kind: 'begin_end' } }, 'SetVolta');
-    } catch (error) {
-      uiAlert(`Voltaを変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('Voltaを変更できませんでした', () => applyCommand({ type: 'set_volta', measure_index: measure, volta: number === null ? null : { number, kind: 'begin_end' } }, 'SetVolta'));
   });
 }
 function installExpressionControls() {
@@ -108,22 +98,14 @@ function installExpressionControls() {
     const current = currentScore.parts?.[selectedAddress.part]?.staves?.[selectedAddress.staff]?.measures?.[measure]?.expression_text || '';
     const text = await uiPrompt(`Expression for measure ${measure + 1}`, current);
     if (text === null) return;
-    try {
-      await applyCommand({ type: 'set_expression_text', measure_index: measure, text: text.trim() || null }, 'SetExpressionText');
-    } catch (error) {
-      uiAlert(`表現記号を変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('表現記号を変更できませんでした', () => applyCommand({ type: 'set_expression_text', measure_index: measure, text: text.trim() || null }, 'SetExpressionText'));
   });
   cue.addEventListener('click', async () => {
     if (!currentScore || !selectedAddress) return;
-    const { part, staff, measure, voice, note } = selectedAddress;
-    const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+    const address = selectedAddress;
+    const item = noteAt(address);
     if (!item) return;
-    try {
-      await applyCommand({ type: 'set_cue', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, is_cue: !item.is_cue }, 'SetCue');
-    } catch (error) {
-      uiAlert(`キュー音符を変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('キュー音符を変更できませんでした', () => applyCommand({ type: 'set_cue', ...noteTarget(address), is_cue: !item.is_cue }, 'SetCue'));
   });
 }
 async function openTextStyleEditor(initialStyle = null) {
@@ -142,7 +124,8 @@ async function openTextStyleEditor(initialStyle = null) {
             ? 'Generic'
             : null;
   if (!styleName) return uiAlert('Text styleは Expression / Technique / RehearsalMark / Generic のいずれかです。');
-  const { part, staff, measure, voice, note } = selectedAddress;
+  const address = selectedAddress;
+  const { part, staff, measure, voice, note } = address;
   const measureData = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure];
   const genericIndex = styleName === 'Generic' ? (measureData?.texts || []).findIndex((item) => item?.style === 'Generic') : -1;
   const current =
@@ -157,10 +140,10 @@ async function openTextStyleEditor(initialStyle = null) {
           : measureData?.expression_text || '';
   const text = await uiPrompt(`${styleName} text (blank clears)`, current);
   if (text === null) return;
-  try {
+  await attempt('Text styleを変更できませんでした', async () => {
     const command =
       styleName === 'Technique'
-        ? { type: 'set_technique_text', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, text: text.trim() || null }
+        ? { type: 'set_technique_text', ...noteTarget(address), text: text.trim() || null }
         : styleName === 'RehearsalMark'
           ? { type: 'set_rehearsal_mark', measure_index: measure, text: text.trim() || null }
           : styleName === 'Generic'
@@ -174,9 +157,7 @@ async function openTextStyleEditor(initialStyle = null) {
               }
             : { type: 'set_expression_text', measure_index: measure, text: text.trim() || null };
     await applyCommand(command, `SetTextStyle:${styleName}`);
-  } catch (error) {
-    uiAlert(`Text styleを変更できませんでした: ${userFacingError(error)}`);
-  }
+  });
 }
 function installTextStyleEditor() {
   const button = document.createElement('button');
@@ -199,31 +180,23 @@ function installNoteAppearanceControls() {
   $('score-meta').insertBefore(fingering, $('mixer-button'));
   head.addEventListener('click', async () => {
     if (!currentScore || !selectedAddress) return;
-    const { part, staff, measure, voice, note } = selectedAddress;
+    const address = selectedAddress;
     const value = await uiPrompt('Notehead: Normal, Diamond, X, Triangle', 'Normal');
     if (value === null) return;
     const normalized = value.trim().toLowerCase();
     const noteHead = normalized === 'diamond' ? 'Diamond' : normalized === 'x' ? 'X' : normalized === 'triangle' ? 'Triangle' : normalized === 'normal' ? 'Normal' : null;
     if (!noteHead) return uiAlert('Noteheadは Normal / Diamond / X / Triangle のいずれかです。');
-    try {
-      await applyCommand({ type: 'set_note_head', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, note_head: noteHead }, 'SetNoteHead');
-    } catch (error) {
-      uiAlert(`符頭を変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('符頭を変更できませんでした', () => applyCommand({ type: 'set_note_head', ...noteTarget(address), note_head: noteHead }, 'SetNoteHead'));
   });
   fingering.addEventListener('click', async () => {
     if (!currentScore || !selectedAddress) return;
-    const { part, staff, measure, voice, note } = selectedAddress;
-    const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+    const address = selectedAddress;
+    const item = noteAt(address);
     const value = await uiPrompt('Fingering: blank clears, 0-5', item?.fingering == null ? '' : String(item.fingering));
     if (value === null) return;
     const fingeringValue = value.trim() ? Number(value) : null;
     if (fingeringValue !== null && (!Number.isInteger(fingeringValue) || fingeringValue < 0 || fingeringValue > 5)) return uiAlert('Fingeringは0〜5の整数です。');
-    try {
-      await applyCommand({ type: 'set_fingering', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, fingering: fingeringValue }, 'SetFingering');
-    } catch (error) {
-      uiAlert(`運指を変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('運指を変更できませんでした', () => applyCommand({ type: 'set_fingering', ...noteTarget(address), fingering: fingeringValue }, 'SetFingering'));
   });
 }
 function installGuitarControls() {
@@ -239,31 +212,23 @@ function installGuitarControls() {
   $('score-meta').insertBefore(techniqueButton, $('mixer-button'));
   stringButton.addEventListener('click', async () => {
     if (!currentScore || !selectedAddress) return;
-    const { part, staff, measure, voice, note } = selectedAddress;
-    const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+    const address = selectedAddress;
+    const item = noteAt(address);
     const value = await uiPrompt('String number: blank clears, 1-12', item?.string_number == null ? '' : String(item.string_number));
     if (value === null) return;
     const stringNumber = value.trim() ? Number(value) : null;
     if (stringNumber !== null && (!Number.isInteger(stringNumber) || stringNumber < 1 || stringNumber > 12)) return uiAlert('String numberは1〜12の整数です。');
-    try {
-      await applyCommand({ type: 'set_string_number', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, string_number: stringNumber }, 'SetStringNumber');
-    } catch (error) {
-      uiAlert(`弦番号を変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('弦番号を変更できませんでした', () => applyCommand({ type: 'set_string_number', ...noteTarget(address), string_number: stringNumber }, 'SetStringNumber'));
   });
   techniqueButton.addEventListener('click', async () => {
     if (!currentScore || !selectedAddress) return;
-    const { part, staff, measure, voice, note } = selectedAddress;
+    const address = selectedAddress;
     const value = await uiPrompt('Technique: Bend, Slide, HammerOn, PullOff (blank clears)', '');
     if (value === null) return;
     const normalized = value.trim().toLowerCase();
     const technique = normalized ? { bend: 'Bend', slide: 'Slide', hammeron: 'HammerOn', 'hammer-on': 'HammerOn', pulloff: 'PullOff', 'pull-off': 'PullOff' }[normalized] || null : null;
     if (value.trim() && !technique) return uiAlert('Techniqueは Bend / Slide / HammerOn / PullOff のいずれかです。');
-    try {
-      await applyCommand({ type: 'set_guitar_technique', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, technique }, 'SetGuitarTechnique');
-    } catch (error) {
-      uiAlert(`奏法を変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('奏法を変更できませんでした', () => applyCommand({ type: 'set_guitar_technique', ...noteTarget(address), technique }, 'SetGuitarTechnique'));
   });
 }
 function installOrnamentControls() {
@@ -279,16 +244,12 @@ function installOrnamentControls() {
   $('score-meta').insertBefore(trill, $('mixer-button'));
   arpeggio.addEventListener('click', async () => {
     if (!currentScore || !selectedAddress) return;
-    const { part, staff, measure, voice, note } = selectedAddress;
+    const address = selectedAddress;
     const value = await uiPrompt('Arpeggio: up, down, or blank to clear', 'up');
     if (value === null) return;
     const direction = value.trim() ? (value.trim().toLowerCase() === 'up' ? true : value.trim().toLowerCase() === 'down' ? false : undefined) : null;
     if (direction === undefined) return uiAlert('Arpeggioは up / down のいずれかです。');
-    try {
-      await applyCommand({ type: 'set_arpeggio', part_index: part, staff_index: staff, measure_index: measure, voice_index: voice, note_index: note, direction }, 'SetArpeggio');
-    } catch (error) {
-      uiAlert(`アルペジオを変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('アルペジオを変更できませんでした', () => applyCommand({ type: 'set_arpeggio', ...noteTarget(address, 'voice_index'), direction }, 'SetArpeggio'));
   });
   let start = null;
   trill.addEventListener('click', () => {
@@ -337,8 +298,8 @@ function installAdvancedNotationControls() {
           type: 'batch',
           label: 'SetGlissando',
           commands: [
-            { type: 'set_glissando', part_index: start.part, staff_index: start.staff, measure_index: start.measure, voice: start.voice, note_index: start.note, start: true, end: false },
-            { type: 'set_glissando', part_index: end.part, staff_index: end.staff, measure_index: end.measure, voice: end.voice, note_index: end.note, start: false, end: true },
+            { type: 'set_glissando', ...noteTarget(start), start: true, end: false },
+            { type: 'set_glissando', ...noteTarget(end), start: false, end: true },
           ],
         },
         'SetGlissando',
@@ -360,22 +321,16 @@ function installAdvancedNotationControls() {
     const target = value.trim() ? Number(value) - 1 : null;
     if (target !== null && (!Number.isInteger(target) || target < 0 || target >= staffCount || target === selectedAddress.staff))
       return uiAlert('Cross-staff targetは別の譜表番号を指定してください。');
-    try {
-      await applyCommand(
+    await attempt('Cross-staffを変更できませんでした', () =>
+      applyCommand(
         {
           type: 'set_cross_staff',
-          part_index: selectedAddress.part,
-          staff_index: selectedAddress.staff,
-          measure_index: selectedAddress.measure,
-          voice: selectedAddress.voice,
-          note_index: selectedAddress.note,
+          ...noteTarget(selectedAddress),
           placement: target === null ? null : { target_staff: target, target_voice: null },
         },
         'SetCrossStaff',
-      );
-    } catch (error) {
-      uiAlert(`Cross-staffを変更できませんでした: ${userFacingError(error)}`);
-    }
+      ),
+    );
   });
 }
 function installTechniqueTextControl() {
@@ -386,15 +341,11 @@ function installTechniqueTextControl() {
   $('score-meta').insertBefore(button, $('mixer-button'));
   button.addEventListener('click', async () => {
     if (!currentScore || !selectedAddress) return;
-    const { part, staff, measure, voice, note } = selectedAddress;
-    const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+    const address = selectedAddress;
+    const item = noteAt(address);
     const value = await uiPrompt('Technique text (pizz., arco, con sord.; blank clears)', item?.technique_text || '');
     if (value === null) return;
-    try {
-      await applyCommand({ type: 'set_technique_text', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, text: value.trim() || null }, 'SetTechniqueText');
-    } catch (error) {
-      uiAlert(`奏法テキストを変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('奏法テキストを変更できませんでした', () => applyCommand({ type: 'set_technique_text', ...noteTarget(address), text: value.trim() || null }, 'SetTechniqueText'));
   });
 }
 function installOttavaControl() {
@@ -422,17 +373,13 @@ function installStemControl() {
   $('score-meta').insertBefore(button, $('mixer-button'));
   button.addEventListener('click', async () => {
     if (!currentScore || !selectedAddress) return;
-    const { part, staff, measure, voice, note } = selectedAddress;
-    const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+    const address = selectedAddress;
+    const item = noteAt(address);
     const value = await uiPrompt('Stem direction: auto, up, or down', item?.stem_up === true ? 'up' : item?.stem_up === false ? 'down' : 'auto');
     if (value === null) return;
     const stemUp = value.trim().toLowerCase() === 'auto' ? null : value.trim().toLowerCase() === 'up' ? true : value.trim().toLowerCase() === 'down' ? false : undefined;
     if (stemUp === undefined) return uiAlert('Stem directionは auto / up / down のいずれかです。');
-    try {
-      await applyCommand({ type: 'set_stem', part_index: part, staff_index: staff, measure_index: measure, voice_index: voice, note_index: note, stem_up: stemUp }, 'SetStem');
-    } catch (error) {
-      uiAlert(`stem方向を変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('stem方向を変更できませんでした', () => applyCommand({ type: 'set_stem', ...noteTarget(address, 'voice_index'), stem_up: stemUp }, 'SetStem'));
   });
 }
 function installPedalControl() {
@@ -472,22 +419,16 @@ function installLayoutControls() {
     if (value === null) return;
     const count = value.trim() ? Number(value) : null;
     if (count !== null && (!Number.isInteger(count) || count < 2 || count > 99)) return uiAlert('Multi-rest countは2〜99の整数です。');
-    try {
-      await applyCommand({ type: 'set_multi_rest', measure_index: measure, count }, 'SetMultiRest');
-    } catch (error) {
-      uiAlert(`マルチレストを変更できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('マルチレストを変更できませんでした', () => applyCommand({ type: 'set_multi_rest', measure_index: measure, count }, 'SetMultiRest'));
   });
   const toggleBreak = (type, button) => async () => {
     const measure = measureAtSelection();
     if (!currentScore || measure === undefined) return;
     const current = currentScore.parts?.[0]?.staves?.[0]?.measures?.[measure]?.[type];
-    try {
+    await attempt('レイアウト区切りを変更できませんでした', async () => {
       await applyCommand({ type: type === 'page_break' ? 'set_page_break' : 'set_system_break', measure_index: measure, value: !current }, type === 'page_break' ? 'SetPageBreak' : 'SetSystemBreak');
       button.classList.toggle('active', !current);
-    } catch (error) {
-      uiAlert(`レイアウト区切りを変更できませんでした: ${userFacingError(error)}`);
-    }
+    });
   };
   pageBreak.addEventListener('click', toggleBreak('page_break', pageBreak));
   systemBreak.addEventListener('click', toggleBreak('system_break', systemBreak));
@@ -731,11 +672,7 @@ async function applySelectionProperty(property, value) {
   const normalized = property === 'duration' ? engineDuration(value) : property === 'dot' ? Boolean(value) : value;
   const command = workspace.propertyCommand(property, normalized, selectedAddress, { ...snapshot, duration: engineDuration(snapshot.duration) });
   if (!command) return;
-  try {
-    await applyCommand(command, `Properties:${property}`);
-  } catch (error) {
-    uiAlert(`Property could not be changed: ${userFacingError(error)}`);
-  }
+  await attempt('Property could not be changed', () => applyCommand(command, `Properties:${property}`));
 }
 function installSelectionAwareProperties(panel) {
   panel.className = 'sidebar-panel sidebar-properties hidden';

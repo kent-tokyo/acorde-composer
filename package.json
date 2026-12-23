@@ -39,7 +39,7 @@
     "release:evidence:refresh": "node scripts/refresh-release-evidence.cjs"
   },
   "devDependencies": {
-    "@playwright/test": "^1.63.0",
+    "@playwright/test": "^1.66.1",
     "esbuild": "^0.28.2"
   }
 }

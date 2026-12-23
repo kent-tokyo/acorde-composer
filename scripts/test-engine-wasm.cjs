@@ -55,14 +55,16 @@ if (!fs.existsSync(path.join(srcDir, 'engine/pkg/acorde_composer_engine_wasm_bg.
         }
         engine.close();
 
-        // An engine kept busy (60 KB of repeat marks) is replaced and gets the score back.
-        const watched = createEngineClient({ workerUrl: `${base}/engine/engine-worker.js`, timeoutMs: 3000 });
+        // An engine that never answers is replaced and gets the score back. The
+        // silence is staged, because how long real work takes depends on the machine.
+        class SilentOnHang extends Worker {
+          postMessage(message) {
+            if (message.request.op !== 'hang') super.postMessage(message);
+          }
+        }
+        const watched = createEngineClient({ workerUrl: `${base}/engine/engine-worker.js`, WorkerImpl: SilentOnHang, timeoutMs: 15_000 });
         await watched.request({ op: 'load_score', score: await watched.request({ op: 'parse_musicxml', xml }) });
-        const busy = await watched
-          .request({ op: 'parse_abc_report', text: `X:1\nK:C\n${'|:C'.repeat(20000)}` })
-          .then((report) => watched.request({ op: 'render_svg', score: report.score }))
-          .catch((error) => error.message);
-        out.busy = busy;
+        out.busy = await watched.request({ op: 'hang' }).catch((error) => error.message);
         out.recovered = (await watched.request({ op: 'render_current', width: 800 })).includes('<svg');
         watched.close();
         return out;

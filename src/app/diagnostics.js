@@ -273,14 +273,12 @@ function installSingleSvgExport() {
       a3: { width: 1600, staffSize: 10, measuresPerSystem: 5 },
     };
     const preset = $('page-preset').value;
-    try {
+    await attempt('SVGを書き出せませんでした', async () => {
       const metadata = await window.acorde.renderSvgMetadata(currentScore, presets[preset].width, presets[preset]);
       const output = await window.acorde.renderSvg(currentScore, presets[preset].width, presets[preset]);
       showSvgGeometryDiagnostics(output, metadata);
       const saved = await window.acorde.saveScore({ suggestedName: `score-${preset}.svg`, content: output });
       if (saved) $('file-name').textContent = saved.split('/').pop();
-    } catch (error) {
-      uiAlert(`SVGを書き出せませんでした: ${userFacingError(error)}`);
-    }
+    });
   });
 }
