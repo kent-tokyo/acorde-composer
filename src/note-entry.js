@@ -185,6 +185,41 @@
     return rest < 0 ? items.length : rest;
   }
 
+  // The octave that keeps the typed step closest to the previous pitch.
+  function nearestOctave(step, previous) {
+    if (!previous) return 4;
+    const height = (pitch) => pitch.octave * 7 + STEPS.indexOf(pitch.step);
+    const distance = (octave) => Math.abs(height({ step, octave }) - height(previous));
+    return [previous.octave - 1, previous.octave, previous.octave + 1].reduce((best, octave) => (distance(octave) < distance(best) ? octave : best));
+  }
+
+  // Every voice of the bars `from`..`to` of one staff, with each bar's length.
+  function copyRange(score, part, staff, from, to) {
+    const bars = score?.parts?.[part]?.staves?.[staff]?.measures?.slice(from, to + 1) || [];
+    return bars.map((bar, offset) => ({ beats: contextAt(score, part, staff, from + offset).beats, voices: bar.voices || [] }));
+  }
+
+  /**
+   * Commands that replace the bars from `measure` on with copied ones, adding
+   * bars at the end when needed. Returns null when a target bar has another
+   * length than its source. `newId` renames the copies.
+   */
+  function pasteRange(score, { part, staff, measure }, bars, newId) {
+    const count = score?.parts?.[part]?.staves?.[staff]?.measures?.length || 0;
+    if (!count || !bars.length) return null;
+    const last = contextAt(score, part, staff, count - 1).beats;
+    const fits = bars.every((bar, offset) => Math.abs((measure + offset < count ? contextAt(score, part, staff, measure + offset).beats : last) - bar.beats) < EPSILON);
+    if (!fits) return null;
+    const commands = [];
+    for (let index = count; index < measure + bars.length; index += 1) commands.push({ type: 'add_measure', after_index: index - 1 });
+    const voices = Math.max(...bars.map((bar) => bar.voices.length));
+    for (let voice = 0; voice < voices; voice += 1) {
+      const measures = bars.map((bar) => (bar.voices[voice] || []).map((item) => ({ ...item, id: newId() })));
+      commands.push({ type: 'paste_range', part_index: part, staff_index: staff, voice_index: voice, target_measure: measure, measures });
+    }
+    return commands;
+  }
+
   /**
    * The command that changes a note's pitch and keeps everything else on it.
    * acorde's add_pitch adds a chord tone instead, so the voice is written back.
@@ -197,5 +232,5 @@
     return { type: 'paste_voice', part_index: address.part, staff_index: address.staff, measure_index: address.measure, voice_index: address.voice, notes };
   }
 
-  return { contextAt, pitchAt, lengths, plan, insertionIndex, repitch };
+  return { contextAt, pitchAt, lengths, plan, insertionIndex, nearestOctave, copyRange, pasteRange, repitch };
 });

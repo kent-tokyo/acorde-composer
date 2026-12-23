@@ -181,6 +181,12 @@ async function copySelected() {
     $('score').setAttribute('aria-label', 'Measure text copied');
     return;
   }
+  if (selectedRange && selectedAddress) {
+    const bars = window.AcordeNoteEntry.copyRange(currentScore, selectedAddress.part, selectedAddress.staff, ...selectedRange);
+    await window.acorde.clipboardWrite(JSON.stringify({ format: 'acorde-composer-measures', version: 1, bars }));
+    $('score').setAttribute('aria-label', `${bars.length} measures copied`);
+    return;
+  }
   const note = selectedNoteData();
   if (!note) return;
   await window.acorde.clipboardWrite(JSON.stringify({ format: 'acorde-composer-note', version: 1, note }));
@@ -204,6 +210,15 @@ async function pasteNote() {
         'PasteMeasureText',
       ),
     );
+    return;
+  }
+  if (payload.format === 'acorde-composer-measures' && Array.isArray(payload.bars)) {
+    const at = contextTarget?.kind === 'measure' ? contextTarget : selectedAddress;
+    if (!at) return;
+    const measure = selectedRange && at === selectedAddress ? selectedRange[0] : at.measure;
+    const commands = window.AcordeNoteEntry.pasteRange(currentScore, { part: at.part, staff: at.staff, measure }, payload.bars, () => crypto.randomUUID());
+    if (!commands) return uiAlert('拍子が違う小節には貼り付けできません。');
+    await applyCommandsInBatches(commands, 'PasteMeasures');
     return;
   }
   if (payload?.format !== 'acorde-composer-note' || !payload.note) return;
@@ -241,18 +256,30 @@ async function applyTupletValue(value) {
     syncNoteInputToolbar();
   }
 }
+// Where typing starts with nothing selected: the first bar without pitches.
+function firstBlankAddress() {
+  const part = activePartIndex;
+  const staff = Number($('staff-select')?.value || 0);
+  const voice = activeVoiceIndex;
+  const bars = currentScore.parts?.[part]?.staves?.[staff]?.measures || [];
+  const measure = bars.findIndex((bar) => !(bar.voices?.[voice] || []).some((item) => item.pitches?.length));
+  return measure < 0 ? null : { part, staff, measure, voice, note: -1 };
+}
 async function enterPitchAtCursor(step) {
-  if (!currentScore || !selectedAddress || (toolMode !== 'note' && toolMode !== 'rest')) return;
-  const address = selectedAddress;
-  const items = voiceAt(address);
-  if (!Array.isArray(items)) return;
+  if (!currentScore || (toolMode !== 'note' && toolMode !== 'rest')) return;
+  const address = selectedAddress || firstBlankAddress();
+  if (!address) return;
+  const items = voiceAt(address) || [];
   const isRest = step === null;
   // The octave of the last pitch up to the cursor.
   const previous = items
     .slice(0, address.note + 1)
     .reverse()
     .find((item) => item.pitches?.length);
-  const pitch = isRest ? null : { step, octave: Number(previous?.pitches[0].octave ?? 4), alter: 0 };
+  const fifths = window.AcordeNoteEntry.contextAt(currentScore, address.part, address.staff, address.measure).fifths;
+  const sharps = ['F', 'C', 'G', 'D', 'A', 'E', 'B'];
+  const signature = (fifths >= 0 ? sharps : [...sharps].reverse()).slice(0, Math.abs(fifths));
+  const pitch = isRest ? null : { step, octave: window.AcordeNoteEntry.nearestOctave(step, previous?.pitches[0]), alter: signature.includes(step) ? Math.sign(fifths) : 0 };
   const index = window.AcordeNoteEntry.insertionIndex(items, address.note);
   await writeNote({ ...address, index, pitch, ...toolbarValue() }, isRest ? 'EnterRest' : `Enter${step}`);
 }

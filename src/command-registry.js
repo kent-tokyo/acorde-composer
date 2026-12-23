@@ -398,9 +398,9 @@
     command('duration:dot', 'Toggle duration dot', { scope: 'score', handler: 'toggle-dot', shortcuts: [{ key: '.' }] }),
     command('duration:shorter', 'Shorter duration', { scope: 'score', handler: 'step-duration', direction: -1, shortcuts: [{ key: 'q', shift: true }] }),
     command('duration:longer', 'Longer duration', { scope: 'score', handler: 'step-duration', direction: 1, shortcuts: [{ key: 'w', shift: true }] }),
-    command('input:rest', 'Enter rest', { scope: 'selection', handler: 'enter-pitch', pitch: null, shortcuts: [{ key: '0' }] }),
+    command('input:rest', 'Enter rest', { scope: 'score', handler: 'enter-pitch', pitch: null, shortcuts: [{ key: '0' }] }),
     ...['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((pitch) =>
-      command(`input:${pitch}`, `Enter ${pitch.toUpperCase()}`, { scope: 'selection', handler: 'enter-pitch', pitch: pitch.toUpperCase(), shortcuts: [{ key: pitch }] }),
+      command(`input:${pitch}`, `Enter ${pitch.toUpperCase()}`, { scope: 'score', handler: 'enter-pitch', pitch: pitch.toUpperCase(), shortcuts: [{ key: pitch }] }),
     ),
     command('voice:1', 'Use voice 1', { scope: 'score', handler: 'voice-direct', voice: 0, shortcuts: [{ key: '1', modifier: true, alt: true }] }),
     command('voice:2', 'Use voice 2', { scope: 'score', handler: 'voice-direct', voice: 1, shortcuts: [{ key: '2', modifier: true, alt: true }] }),

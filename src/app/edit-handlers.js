@@ -52,7 +52,8 @@ function bindUndoRedoControls() {
 // Duration, dot, tuplet, dynamic and grace note of the selected note.
 function bindNoteValueControls() {
   $('duration-select').addEventListener('change', async () => {
-    if (!currentScore || !selectedAddress) return;
+    // While entering notes the value is for the next one.
+    if (!currentScore || !selectedAddress || toolMode !== 'select') return;
     const address = selectedAddress;
     await attempt('音価を変更できませんでした', () =>
       applyCommand(
@@ -67,7 +68,7 @@ function bindNoteValueControls() {
     );
   });
   $('dot-toggle').addEventListener('change', async () => {
-    if (!currentScore || !selectedAddress) return;
+    if (!currentScore || !selectedAddress || toolMode !== 'select') return;
     const address = selectedAddress;
     await attempt('付点を変更できませんでした', () =>
       applyCommand(

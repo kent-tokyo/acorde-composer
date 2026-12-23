@@ -2,6 +2,12 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.6.0 — 2026-12-23
+
+- Keyboard note entry: typing starts at the first empty bar without a click, picks the octave nearest the previous note and follows the key signature. Changing the value while entering notes applies to the next note, not the last one.
+- Ctrl/Cmd with an up or down arrow moves the selection by an octave.
+- Shift-select bars, then copy and paste them, with all their voices.
+
 ## 2.5.0 — 2026-12-23
 
 - Fix: typing a letter, pasting a note, entering a tuplet and MIDI input no longer push notes off the end of a full bar. They write over what is at the cursor, continue into the next bar, and move the selection along.
