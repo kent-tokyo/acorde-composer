@@ -99,6 +99,13 @@
       <label>伴奏の型 <select id="arrange-preset"></select></label>
       <label>コード（小節は | で区切り、小節内の複数コードは空白で区切る。例: C G7 | Am7 | C/E）<textarea id="arrange-chords" rows="3"></textarea></label>
       <label class="check-row"><input type="checkbox" id="arrange-simplify"> 弾けないコードは近い和音に置き換える</label>
+      <fieldset><legend>アコーディオン版を一度で作る</legend>
+        <p>左手、右手の和音と指番号、ベローの切り返し、レジスターまで付けた版を作ります。コードは譜面のコード記号を使い、なければ旋律から提案します。元に戻すは「元に戻す」で行います。</p>
+        <label>ベース数 <select id="arrange-bass">${[8, 12, 24, 32, 48, 60, 72, 80, 96, 120].map((n) => `<option value="${n}"${n === 120 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="check-row"><input type="checkbox" id="arrange-rh-chords" checked> 右手の長い音に和音を足す</label>
+        <label class="check-row"><input type="checkbox" id="arrange-rh-fingering" checked> 右手の指番号を書く</label>
+        <button type="button" id="arrange-edition" class="quiet">版を作る</button>
+      </fieldset>
       <p id="arrange-status" role="status"></p>
       <ol id="arrange-candidates" aria-label="聴き比べる候補"></ol>
       <div class="dialog-actions">
@@ -184,6 +191,25 @@
         }),
       );
 
+    field('edition').addEventListener('click', async () => {
+      stop();
+      status('作成中…');
+      try {
+        const result = await host.accordionEdition({
+          score: getScore(),
+          bassButtons: Number(field('bass').value),
+          rightHandChords: field('rh-chords').checked,
+          rightHandFingering: field('rh-fingering').checked,
+        });
+        if (!result.score) throw new Error((result.diagnostics || []).map((item) => item.message || item.code).join(' / ') || '版を作れませんでした');
+        await apply(result.score);
+        undo.classList.add('hidden');
+        const source = { written: '譜面のコード記号', proposed: '旋律から提案したコード（確認してください）', given: '指定したコード' }[result.chord_source];
+        status(`版を作りました。${source || ''}を使っています。${result.voicings?.length ? `近い押さえ方にした和音: ${result.voicings.length}件。` : ''}`);
+      } catch (error) {
+        status(explain(error));
+      }
+    });
     field('preview').addEventListener('click', run(play));
     field('apply').addEventListener('click', run(accept));
     field('keep').addEventListener(

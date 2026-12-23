@@ -1,7 +1,8 @@
 //! Chord names and accordion accompaniment arranging.
 
 use acorde_core::{
-    AccordionPresetSelection, Score, accordion_preset_capabilities, arrange_accordion_preset,
+    AccordionEditionOptions, AccordionPresetSelection, Score, accordion_preset_capabilities,
+    arrange_accordion_edition, arrange_accordion_preset,
 };
 
 /// Chord-name suffix, the chord kind it names, and the kind a standard-bass
@@ -158,4 +159,37 @@ pub(crate) fn arrange(
     let mut value = serde_json::to_value(result).map_err(|error| error.to_string())?;
     value["simplified"] = simplified.into();
     Ok(value)
+}
+
+/// Chords come from the score's symbols, or are proposed from the melody.
+pub(crate) fn edition(
+    score: &Score,
+    bass_buttons: u16,
+    right_hand_chords: bool,
+    right_hand_fingering: bool,
+) -> Result<serde_json::Value, String> {
+    let waltz = score.settings.time_signature.numerator == 3
+        && score.settings.time_signature.denominator == 4;
+    let options: AccordionEditionOptions = serde_json::from_value(serde_json::json!({
+        "pattern": if waltz { "waltz-alternating-bass" } else { "alternating-bass" },
+        "selection": {
+            "chords": [], "alternative_chords": null, "inversion": null,
+            "bass_mode": "standard-bass",
+        },
+        "bass_buttons": bass_buttons,
+        "allow_chord_omissions": true,
+        "right_hand_chords": right_hand_chords,
+        "right_hand_fingering": right_hand_fingering,
+    }))
+    .map_err(|error| error.to_string())?;
+    let mut result = arrange_accordion_edition(score, &options);
+    // General MIDI 22 (0-based 21): the edition sounds like an accordion.
+    if let Some(part) = result
+        .score
+        .as_mut()
+        .and_then(|score| score.parts.first_mut())
+    {
+        part.midi_program = 21;
+    }
+    serde_json::to_value(result).map_err(|error| error.to_string())
 }

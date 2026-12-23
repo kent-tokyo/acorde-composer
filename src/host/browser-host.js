@@ -355,6 +355,8 @@ function installBrowserHost() {
     showScoreContextMenu: (state) => menu.showScoreMenu(state),
     arrangementPresets: () => call({ op: 'arrangement_presets' }),
     arrangeScore: ({ score, preset, chords, simplify = false }) => call({ op: 'arrange', score, preset, chords, simplify }),
+    accordionEdition: ({ score, bassButtons, rightHandChords, rightHandFingering }) =>
+      call({ op: 'accordion_edition', score, bass_buttons: bassButtons, right_hand_chords: rightHandChords, right_hand_fingering: rightHandFingering }),
     newScore: (template, options) => documents.create(template, options),
     openScore: () => documents.open(),
     openRecentScore: (index) => documents.openRecent(index),

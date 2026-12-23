@@ -1533,3 +1533,24 @@ fn page_view_pages_keep_the_addresses_the_editor_needs() {
         assert!(page.contains(attribute), "{attribute}");
     }
 }
+
+#[test]
+fn one_step_accordion_edition_adds_a_left_hand_and_reports_its_chords() {
+    let notes: String = ["C", "E", "G", "E"]
+        .iter()
+        .map(|step| format!("<note><pitch><step>{step}</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>"))
+        .collect();
+    let xml = format!(
+        r#"<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>M</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes>{notes}</measure></part></score-partwise>"#
+    );
+    let score = parse_musicxml(&xml).unwrap();
+    let result = crate::arrange::edition(&score, 120, true, true).unwrap();
+    assert_eq!(result["chord_source"], "proposed", "{result}");
+    assert_eq!(
+        result["score"]["parts"][0]["staves"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+}
