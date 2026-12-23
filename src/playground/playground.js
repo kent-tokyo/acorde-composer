@@ -478,7 +478,7 @@ function renderVisibleScore() {
   }
   const score = JSON.parse(visibleJson);
   $('score-title').textContent = score.metadata?.title || 'Untitled score';
-  $('score-view').innerHTML = acorde.render_score_svg(visibleJson, JSON.stringify({ width: 900, interactive: true }));
+  $('score-view').replaceChildren(window.sanitizedScoreSvg(acorde.render_score_svg(visibleJson, JSON.stringify({ width: 900, interactive: true }))));
   const svg = $('score-view').querySelector('svg');
   const candidate = savedCandidates.find((item) => item.scoreJson === candidateScoreJson);
   $('live-score-label').textContent = candidateScoreJson

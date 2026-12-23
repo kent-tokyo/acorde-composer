@@ -66,7 +66,9 @@ async function main() {
   let browser;
   try {
     browser = await chromium.launch({ headless: true });
-    const context = await browser.newContext({ acceptDownloads: true });
+    // The test runs the displayed developer example inside the page, which the
+    // page's own policy forbids. test-web-app.cjs checks the policy itself.
+    const context = await browser.newContext({ acceptDownloads: true, bypassCSP: true });
     await context.addInitScript(() => localStorage.setItem('acorde-composer.language.v1', 'en'));
     const page = await context.newPage();
     await page.goto(`http://127.0.0.1:${port}/playground/`, { waitUntil: 'networkidle' });

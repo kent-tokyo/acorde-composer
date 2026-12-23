@@ -8,6 +8,9 @@ This file records user-visible releases and the current development delta. Detai
 - An engine that stops answering is restarted and gets the open score back (undo history is lost). A score that cannot be drawn no longer replaces the open one inside the engine.
 - Compressed `.mxl` files are unpacked up to 32 MB.
 - The support bundle also removes keys such as `access_token` or `Set-Cookie`.
+- The app and the Playground set a Content Security Policy, and the Playground removes scripts from score drawings like the editor does.
+- The app no longer contacts Google Fonts; its two interface fonts are bundled.
+- Updated `serde_json` in the Playground's analysis engine (RUSTSEC-2026-0649, -0650, -0659).
 
 ## 2.0.0 — 2026-12-23
 
