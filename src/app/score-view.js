@@ -54,7 +54,7 @@ function selectRenderedNote(note, extendRange = false) {
   if (staffSelector) {
     staffSelector.value = String(address.staff);
   }
-  const item = currentScore?.parts?.[address.part]?.staves?.[address.staff]?.measures?.[address.measure]?.voices?.[address.voice]?.[address.note];
+  const item = noteAt(address);
   if (item) {
     $('duration-select').value = String(item.duration || 'quarter').toLowerCase();
     $('dot-toggle').checked = Number(item.dot_count || 0) > 0;
@@ -160,14 +160,7 @@ function updateRenderedScore(svg) {
         const address = ['part', 'staff', 'measure', 'voice', 'note'].reduce((value, key) => ({ ...value, [key]: Number(note.dataset[key]) }), {});
         window.dispatchEvent(new CustomEvent('score-note-click', { detail: address }));
         if (toolMode === 'tie') {
-          try {
-            await applyCommand(
-              { type: 'toggle_tie', part_index: address.part, staff_index: address.staff, measure_index: address.measure, voice: address.voice, note_index: address.note },
-              'ToggleTie',
-            );
-          } catch (error) {
-            uiAlert(`タイを変更できませんでした: ${userFacingError(error)}`);
-          }
+          await attempt('タイを変更できませんでした', () => applyCommand({ type: 'toggle_tie', ...noteTarget(address) }, 'ToggleTie'));
           return;
         }
         if (toolMode === 'slur') {
@@ -176,12 +169,10 @@ function updateRenderedScore(svg) {
             selectRenderedNote(note);
             return;
           }
-          try {
+          await attempt('スラーを変更できませんでした', async () => {
             await applyCommand({ type: 'toggle_slur', start: slurStart, end: address }, 'ToggleSlur');
             slurStart = null;
-          } catch (error) {
-            uiAlert(`スラーを変更できませんでした: ${userFacingError(error)}`);
-          }
+          });
           return;
         }
         if (toolMode === 'hairpin') {
@@ -201,7 +192,7 @@ function updateRenderedScore(svg) {
             selectRenderedNote(note);
             return;
           }
-          try {
+          await attempt('ヘアピンを変更できませんでした', async () => {
             await applyCommand(
               {
                 type: 'add_hairpin',
@@ -216,9 +207,7 @@ function updateRenderedScore(svg) {
               'AddHairpin',
             );
             hairpinStart = null;
-          } catch (error) {
-            uiAlert(`ヘアピンを変更できませんでした: ${userFacingError(error)}`);
-          }
+          });
           return;
         }
         if (toolMode === 'ottava') {
@@ -241,7 +230,7 @@ function updateRenderedScore(svg) {
           const start = ottavaStart;
           const selectedKind = $('ottava-kind').value;
           const clearing = selectedKind === 'clear';
-          try {
+          await attempt('オッターヴァを変更できませんでした', async () => {
             await applyCommand(
               {
                 type: 'batch',
@@ -249,21 +238,13 @@ function updateRenderedScore(svg) {
                 commands: [
                   {
                     type: 'set_ottava',
-                    part_index: start.part,
-                    staff_index: start.staff,
-                    measure_index: start.measure,
-                    voice: start.voice,
-                    note_index: start.note,
+                    ...noteTarget(start),
                     ottava_start: clearing ? null : selectedKind,
                     ottava_end: false,
                   },
                   {
                     type: 'set_ottava',
-                    part_index: address.part,
-                    staff_index: address.staff,
-                    measure_index: address.measure,
-                    voice: address.voice,
-                    note_index: address.note,
+                    ...noteTarget(address),
                     ottava_start: null,
                     ottava_end: clearing ? false : true,
                   },
@@ -272,9 +253,7 @@ function updateRenderedScore(svg) {
               clearing ? 'ClearOttava' : 'SetOttava',
             );
             ottavaStart = null;
-          } catch (error) {
-            uiAlert(`オッターヴァを変更できませんでした: ${userFacingError(error)}`);
-          }
+          });
           return;
         }
         if (toolMode === 'pedal') {
@@ -294,7 +273,7 @@ function updateRenderedScore(svg) {
             selectRenderedNote(note);
             return;
           }
-          try {
+          await attempt('ペダルを変更できませんでした', async () => {
             await applyCommand(
               {
                 type: 'add_pedal',
@@ -308,9 +287,7 @@ function updateRenderedScore(svg) {
               'AddPedal',
             );
             pedalStart = null;
-          } catch (error) {
-            uiAlert(`ペダルを変更できませんでした: ${userFacingError(error)}`);
-          }
+          });
           return;
         }
         selectRenderedNote(note, event.shiftKey);
@@ -353,11 +330,7 @@ function updateRenderedScore(svg) {
       is_rest: isRest,
       tuplet: tuple ? { actual_notes: tuple[0], normal_notes: tuple[1] } : null,
     };
-    try {
-      await applyCommand(command, isRest ? 'AddRest' : 'AddNote');
-    } catch (error) {
-      uiAlert(`入力できませんでした: ${userFacingError(error)}`);
-    }
+    await attempt('入力できませんでした', () => applyCommand(command, isRest ? 'AddRest' : 'AddNote'));
   };
   const measureHitAreas = [...$('score').querySelectorAll('.acorde-measure-hit-area')];
   measureHitAreas.forEach((measure) => {

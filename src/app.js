@@ -57,6 +57,8 @@ const ACCESSIBILITY_KEY = 'acorde-composer.accessibility.v1';
 const PRINT_SETTINGS_KEY = 'acorde-composer.print-settings.v1';
 const LAYOUT_DENSITY_KEY = 'acorde-composer.layout-density.v1';
 const LANGUAGE_KEY = 'acorde-composer.language.v1';
+// The acorde release the engine is built from.
+const ENGINE_VERSION = '3.4.0';
 const WORKSPACE_KEY = 'acorde-composer.workspace.v1';
 const CUSTOM_WORKSPACES_KEY = 'acorde-composer.custom-workspaces.v1';
 const SHORTCUTS_KEY = 'acorde-composer.shortcuts.v1';
@@ -243,7 +245,7 @@ function updateEngineIndicator(state) {
   if (!badge) return;
   const label = badge.querySelector('small');
   const pulse = badge.querySelector('.pulse');
-  const labels = { checking: 'Checking… · v3.4.0', ready: 'Ready · v3.4.0', unavailable: 'Unavailable · reload page' };
+  const labels = { checking: `Checking… · v${ENGINE_VERSION}`, ready: `Ready · v${ENGINE_VERSION}`, unavailable: 'Unavailable · reload page' };
   badge.setAttribute('role', 'status');
   badge.setAttribute('aria-label', 'acorde engine status');
   badge.setAttribute('aria-live', 'polite');
@@ -302,14 +304,12 @@ document.querySelectorAll('.chip').forEach((chip) =>
 );
 $('apply-button').addEventListener('click', async () => {
   if (!currentScore) return uiAlert('先にMusicXMLを開いてください。');
-  try {
+  await attempt('提案を適用できませんでした', async () => {
     await applyCommand(aiProposal, 'ApplyAI');
     $('apply-button').textContent = 'Applied ✓';
     $('apply-button').disabled = true;
     $('reject-button').disabled = true;
-  } catch (error) {
-    uiAlert(`提案を適用できませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('reject-button').addEventListener('click', () => {
   $('suggestion').classList.add('hidden');
@@ -317,7 +317,7 @@ $('reject-button').addEventListener('click', () => {
   $('apply-button').textContent = 'Apply reviewed changes';
 });
 $('undo-button').addEventListener('click', async () => {
-  try {
+  await attempt('元に戻せませんでした', async () => {
     currentScore = await window.acorde.undo();
     await renderAndUpdateCurrentScore();
     history.future.push(history.past.pop());
@@ -325,71 +325,55 @@ $('undo-button').addEventListener('click', async () => {
     $('apply-button').textContent = 'Preview & apply';
     $('apply-button').disabled = false;
     updateHistory();
-  } catch (error) {
-    uiAlert(`元に戻せませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('redo-button').addEventListener('click', async () => {
-  try {
+  await attempt('やり直せませんでした', async () => {
     currentScore = await window.acorde.redo();
     await renderAndUpdateCurrentScore();
     history.past.push(history.future.pop());
     scoreCommands.push(history.past.at(-1));
     updateHistory();
-  } catch (error) {
-    uiAlert(`やり直せませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('duration-select').addEventListener('change', async () => {
   if (!currentScore || !selectedAddress) return;
-  const { part, staff, measure, voice, note } = selectedAddress;
-  try {
-    await applyCommand(
+  const address = selectedAddress;
+  await attempt('音価を変更できませんでした', () =>
+    applyCommand(
       {
         type: 'set_duration',
-        part_index: part,
-        staff_index: staff,
-        measure_index: measure,
-        voice,
-        note_index: note,
+        ...noteTarget(address),
         duration: engineDuration($('duration-select').value),
         dot_count: $('dot-toggle').checked ? 1 : 0,
       },
       'SetDuration',
-    );
-  } catch (error) {
-    uiAlert(`音価を変更できませんでした: ${userFacingError(error)}`);
-  }
+    ),
+  );
 });
 $('dot-toggle').addEventListener('change', async () => {
   if (!currentScore || !selectedAddress) return;
-  const { part, staff, measure, voice, note } = selectedAddress;
-  try {
-    await applyCommand(
+  const address = selectedAddress;
+  await attempt('付点を変更できませんでした', () =>
+    applyCommand(
       {
         type: 'set_duration',
-        part_index: part,
-        staff_index: staff,
-        measure_index: measure,
-        voice,
-        note_index: note,
+        ...noteTarget(address),
         duration: engineDuration($('duration-select').value),
         dot_count: $('dot-toggle').checked ? 1 : 0,
       },
       'SetDot',
-    );
-  } catch (error) {
-    uiAlert(`付点を変更できませんでした: ${userFacingError(error)}`);
-  }
+    ),
+  );
 });
 const TUPLET_MENU_PRESETS = Object.freeze({ 2: '2:3', 3: '3:2', 4: '4:3', 5: '5:4', 6: '6:4', 7: '7:4', 8: '8:6', 9: '9:8' });
 $('tuplet-select').addEventListener('change', () => applyTupletValue($('tuplet-select').value));
 $('dynamic-select').addEventListener('change', async () => {
   if (!currentScore || !selectedAddress || $('dynamic-select').value === '') return;
-  const { part, staff, measure, voice, note } = selectedAddress;
+  const address = selectedAddress;
   const value = $('dynamic-select').value;
   try {
-    await applyCommand({ type: 'set_dynamic', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, dynamic: value === 'clear' ? null : value }, 'SetDynamic');
+    await applyCommand({ type: 'set_dynamic', ...noteTarget(address), dynamic: value === 'clear' ? null : value }, 'SetDynamic');
   } catch (error) {
     uiAlert(`強弱記号を変更できませんでした: ${userFacingError(error)}`);
   } finally {
@@ -398,13 +382,10 @@ $('dynamic-select').addEventListener('change', async () => {
 });
 $('grace-select').addEventListener('change', async () => {
   if (!currentScore || !selectedAddress || $('grace-select').value === '') return;
-  const { part, staff, measure, voice, note } = selectedAddress;
+  const address = selectedAddress;
   const value = $('grace-select').value;
   try {
-    await applyCommand(
-      { type: 'set_grace', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, is_grace: value !== 'clear', slash: value === 'acciaccatura' },
-      'SetGrace',
-    );
+    await applyCommand({ type: 'set_grace', ...noteTarget(address), is_grace: value !== 'clear', slash: value === 'acciaccatura' }, 'SetGrace');
   } catch (error) {
     uiAlert(`装飾音を変更できませんでした: ${userFacingError(error)}`);
   } finally {
@@ -413,23 +394,16 @@ $('grace-select').addEventListener('change', async () => {
 });
 $('lyric-button').addEventListener('click', async () => {
   if (!currentScore || !selectedAddress) return;
-  const { part, staff, measure, voice, note } = selectedAddress;
-  const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+  const address = selectedAddress;
+  const item = noteAt(address);
   const text = await uiPrompt('Lyric syllable', item?.lyric?.text || '');
   if (text === null) return;
-  try {
-    await applyCommand(
-      { type: 'set_lyric', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, lyric: text.trim() ? { text: text.trim(), syllabic: 'single' } : null },
-      'SetLyric',
-    );
-  } catch (error) {
-    uiAlert(`歌詞を変更できませんでした: ${userFacingError(error)}`);
-  }
+  await attempt('歌詞を変更できませんでした', () => applyCommand({ type: 'set_lyric', ...noteTarget(address), lyric: text.trim() ? { text: text.trim(), syllabic: 'single' } : null }, 'SetLyric'));
 });
 $('chord-button').addEventListener('click', async () => {
   if (!currentScore || !selectedAddress) return;
-  const { part, staff, measure, voice, note } = selectedAddress;
-  const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+  const address = selectedAddress;
+  const item = noteAt(address);
   const value = await uiPrompt('Chord symbol (e.g. C, Am7, F#)', item?.chord_symbol?.root || '');
   if (value === null) return;
   const match = value.trim().match(/^([A-Ga-g])([#b]?)(.*)$/);
@@ -454,14 +428,7 @@ $('chord-button').addEventListener('click', async () => {
                   : suffix === '6'
                     ? 'major-sixth'
                     : 'major';
-  try {
-    await applyCommand(
-      { type: 'set_chord_symbol', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, chord: root ? { root, kind, bass: null } : null },
-      'SetChordSymbol',
-    );
-  } catch (error) {
-    uiAlert(`コード記号を変更できませんでした: ${userFacingError(error)}`);
-  }
+  await attempt('コード記号を変更できませんでした', () => applyCommand({ type: 'set_chord_symbol', ...noteTarget(address), chord: root ? { root, kind, bass: null } : null }, 'SetChordSymbol'));
 });
 $('rehearsal-button').addEventListener('click', async () => {
   if (!currentScore || !selectedAddress) return;
@@ -469,11 +436,7 @@ $('rehearsal-button').addEventListener('click', async () => {
   const current = currentScore.parts?.[selectedAddress.part]?.staves?.[selectedAddress.staff]?.measures?.[measure]?.rehearsal || '';
   const text = await uiPrompt(`Rehearsal mark for measure ${measure + 1}`, current);
   if (text === null) return;
-  try {
-    await applyCommand({ type: 'set_rehearsal_mark', measure_index: measure, text: text.trim() || null }, 'SetRehearsalMark');
-  } catch (error) {
-    uiAlert(`リハーサルマークを変更できませんでした: ${userFacingError(error)}`);
-  }
+  await attempt('リハーサルマークを変更できませんでした', () => applyCommand({ type: 'set_rehearsal_mark', measure_index: measure, text: text.trim() || null }, 'SetRehearsalMark'));
 });
 $('measure-tempo-button').addEventListener('click', async () => {
   if (!currentScore || !selectedAddress) return;
@@ -483,26 +446,19 @@ $('measure-tempo-button').addEventListener('click', async () => {
   if (value === null) return;
   const bpm = value.trim() ? Number(value) : null;
   if (bpm !== null && (!Number.isInteger(bpm) || bpm < 1 || bpm > 400)) return uiAlert('テンポは1〜400の整数で入力してください。');
-  try {
-    await applyCommand({ type: 'set_tempo_at_measure', measure_index: measure, bpm }, 'SetTempoAtMeasure');
-  } catch (error) {
-    uiAlert(`小節テンポを変更できませんでした: ${userFacingError(error)}`);
-  }
+  await attempt('小節テンポを変更できませんでした', () => applyCommand({ type: 'set_tempo_at_measure', measure_index: measure, bpm }, 'SetTempoAtMeasure'));
 });
 $('accidental-select').addEventListener('change', async () => {
   if (!currentScore || !selectedAddress || $('accidental-select').value === '') return;
-  const { part, staff, measure, voice, note } = selectedAddress;
-  const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+  const address = selectedAddress;
+  const item = noteAt(address);
   const pitch = item?.pitches?.[0];
   if (!pitch || item.is_rest) {
     $('accidental-select').value = '';
     return;
   }
   try {
-    await applyCommand(
-      { type: 'add_pitch', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, pitch: { ...pitch, alter: Number($('accidental-select').value) } },
-      'SetAccidental',
-    );
+    await applyCommand({ type: 'add_pitch', ...noteTarget(address), pitch: { ...pitch, alter: Number($('accidental-select').value) } }, 'SetAccidental');
   } catch (error) {
     uiAlert(`臨時記号を変更できませんでした: ${userFacingError(error)}`);
   } finally {
@@ -525,13 +481,13 @@ extendedArticulations.forEach(([value, label]) => {
 });
 $('articulation-select').addEventListener('change', async () => {
   if (!currentScore || !selectedAddress || !$('articulation-select').value) return;
-  const { part, staff, measure, voice, note } = selectedAddress;
+  const address = selectedAddress;
   let articulation = $('articulation-select').value;
   try {
     articulation = JSON.parse(articulation);
   } catch {}
   try {
-    await applyCommand({ type: 'toggle_articulation', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, articulation }, 'ToggleArticulation');
+    await applyCommand({ type: 'toggle_articulation', ...noteTarget(address), articulation }, 'ToggleArticulation');
   } catch (error) {
     uiAlert(`アーティキュレーションを変更できませんでした: ${userFacingError(error)}`);
   } finally {
@@ -651,12 +607,10 @@ $('redo-button').addEventListener('click', () => markDirty());
 selectTool('select');
 $('open-button').addEventListener('click', async () => {
   if (dirty && !(await uiConfirm('Discard unsaved changes and open another score?'))) return;
-  try {
+  await attempt('楽譜を読み込めませんでした', async () => {
     const result = await window.acorde.openScore();
     if (result) applyOpenedScoreResult(result);
-  } catch (error) {
-    uiAlert(`楽譜を読み込めませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('recent-files-button').addEventListener('click', async () => {
   if (dirty && !(await uiConfirm('Discard unsaved changes and open a recent score?'))) return;
@@ -674,17 +628,15 @@ $('recent-files-button').addEventListener('click', async () => {
 $('save-button').addEventListener('click', () => saveCurrentDocument(false));
 $('midi-save-button').addEventListener('click', async () => {
   if (!currentScore) return uiAlert('先に楽譜を開いてください。');
-  try {
+  await attempt('MIDIを書き出せませんでした', async () => {
     const report = await window.acorde.serializeMidiReport(currentScore);
     showDiagnostics(report);
     const saved = await window.acorde.saveMidi({ suggestedName: 'morning-sketch.mid', data: report.output });
     if (saved) $('file-name').textContent = saved.split('/').pop();
-  } catch (error) {
-    uiAlert(`MIDIを書き出せませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('recover-button').addEventListener('click', async () => {
-  try {
+  await attempt('下書きを復旧できませんでした', async () => {
     openedLosses = [];
     const draft = recoverableDrafts[Number($('recovery-version').value) || 0];
     if (!draft?.score) throw new Error('Saved draft is unavailable');
@@ -696,19 +648,14 @@ $('recover-button').addEventListener('click', async () => {
     updateScoreHeader();
     await renderAndUpdateCurrentScore();
     $('file-name').textContent = 'Recovered draft';
-    history.past.length = 0;
-    history.future.length = 0;
-    scoreCommands.length = 0;
-    updateHistory();
+    resetHistory();
     $('recovery').classList.add('hidden');
     revealQuickStartAfterRecovery();
     markDirty();
     persistAutosave();
     draftStore.discard([draft.session]).catch(() => {});
     removeStoredValue(LEGACY_AUTOSAVE_KEY);
-  } catch (error) {
-    uiAlert(`下書きを復旧できませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('discard-recovery').addEventListener('click', () => {
   removeStoredValue(LEGACY_AUTOSAVE_KEY);
@@ -740,25 +687,20 @@ window.addEventListener('omr-proposal-ready', async (event) => {
 });
 $('new-button').addEventListener('click', async () => {
   if (dirty && !(await uiConfirm('Discard unsaved changes and create a new score?'))) return;
-  try {
+  await attempt('新規譜面を作成できませんでした', async () => {
     const result = await window.acorde.newScore();
     openedLosses = [];
     resetArrangement();
     currentScore = result.score;
     selectedAddress = null;
     selectedRange = null;
-    history.past.length = 0;
-    history.future.length = 0;
-    scoreCommands.length = 0;
-    updateHistory();
+    resetHistory();
     updateScoreHeader();
     showDiagnostics(result.report);
     commitRenderedScore(result.svg);
     $('file-name').textContent = 'Untitled score';
     clearDirty();
-  } catch (error) {
-    uiAlert(`新規譜面を作成できませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('zoom-out-button').addEventListener('click', () => {
   scoreZoom = Math.max(0.75, scoreZoom - 0.1);
@@ -850,12 +792,10 @@ $('mixer-settings').addEventListener('close', syncApplicationMenuState);
 $('history-dialog').addEventListener('close', syncApplicationMenuState);
 $('diagnostics-export').addEventListener('click', async () => {
   if (!lastDiagnosticsReport) return;
-  try {
+  await attempt('support bundleを書き出せませんでした', async () => {
     const saved = await window.acorde.saveSupportBundle({ suggestedName: 'acorde-support-bundle.json', diagnostics: [lastDiagnosticsReport] });
     if (saved) $('file-name').textContent = saved.split(/[\\/]/).pop();
-  } catch (error) {
-    uiAlert(`support bundleを書き出せませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('shortcuts-button').addEventListener('click', () => {
   renderShortcutEditor();
@@ -869,7 +809,7 @@ $('template-form').addEventListener('submit', async (event) => {
     return;
   }
   if (dirty && !(await uiConfirm('Discard unsaved changes and create a new score?'))) return;
-  try {
+  await attempt('テンプレートから新規譜面を作成できませんでした', async () => {
     const result = await window.acorde.newScore($('template-select').value, newScoreTemplateOptions());
     openedLosses = [];
     resetArrangement();
@@ -878,10 +818,7 @@ $('template-form').addEventListener('submit', async (event) => {
     selectedRange = null;
     activePartIndex = 0;
     activeVoiceIndex = 0;
-    history.past.length = 0;
-    history.future.length = 0;
-    scoreCommands.length = 0;
-    updateHistory();
+    resetHistory();
     updateScoreHeader();
     showDiagnostics(result.report);
     commitRenderedScore(result.svg);
@@ -889,9 +826,7 @@ $('template-form').addEventListener('submit', async (event) => {
     $('template-dialog').close();
     clearDirty();
     await applyNewScoreSetup();
-  } catch (error) {
-    uiAlert(`テンプレートから新規譜面を作成できませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('time-select').addEventListener('change', async () => {
   if (!currentScore) return;
@@ -914,21 +849,13 @@ $('key-select').addEventListener('change', async () => {
 });
 $('add-measure-button').addEventListener('click', async () => {
   if (!currentScore) return;
-  try {
-    await applyCommand({ type: 'add_measure', after_index: currentScore.parts[0].staves[0].measures.length - 1 }, 'AddMeasure');
-  } catch (error) {
-    uiAlert(`小節を追加できませんでした: ${userFacingError(error)}`);
-  }
+  await attempt('小節を追加できませんでした', () => applyCommand({ type: 'add_measure', after_index: currentScore.parts[0].staves[0].measures.length - 1 }, 'AddMeasure'));
 });
 $('delete-measure-button').addEventListener('click', async () => {
   if (!currentScore) return;
   const count = currentScore.parts[0].staves[0].measures.length;
   if (count <= 1) return;
-  try {
-    await applyCommand({ type: 'delete_measure', measure_index: count - 1 }, 'DeleteMeasure');
-  } catch (error) {
-    uiAlert(`小節を削除できませんでした: ${userFacingError(error)}`);
-  }
+  await attempt('小節を削除できませんでした', () => applyCommand({ type: 'delete_measure', measure_index: count - 1 }, 'DeleteMeasure'));
 });
 $('score-settings-form').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -960,7 +887,7 @@ $('score-settings-form').addEventListener('submit', async (event) => {
     semitones > 48
   )
     return;
-  try {
+  await attempt('スコア設定を変更できませんでした', async () => {
     await applyCommand(
       {
         type: 'batch',
@@ -984,9 +911,7 @@ $('score-settings-form').addEventListener('submit', async (event) => {
       'UpdateScoreSettings',
     );
     $('score-settings').close();
-  } catch (error) {
-    uiAlert(`スコア設定を変更できませんでした: ${userFacingError(error)}`);
-  }
+  });
 });
 $('select-tool').addEventListener('click', () => selectTool('select'));
 $('note-tool').addEventListener('click', () => selectTool(toolMode === 'note' ? 'select' : 'note'));
@@ -1066,11 +991,9 @@ const arrangeDialog = window.AcordeArrange.install({
   },
 });
 $('arrange-button').addEventListener('click', async () => {
-  try {
+  await attempt('伴奏の準備に失敗しました', async () => {
     if (!(await arrangeDialog.open())) uiAlert('先に楽譜を開いてください。');
-  } catch (error) {
-    uiAlert(`伴奏の準備に失敗しました: ${userFacingError(error)}`);
-  }
+  });
 });
 // Stopping (or any other playback) clears onPlaybackEnd, which ends practice.
 var onPlaybackEnd = null;

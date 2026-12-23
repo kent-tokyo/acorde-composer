@@ -5,7 +5,7 @@ async function prepareSoundfontEvents(events) {
   try {
     const prepared = await window.acorde.prepareSoundfontPlaybackFile({
       filePath: soundfont.path,
-      providerVersion: 'acorde-soundfont/3.4.0',
+      providerVersion: `acorde-soundfont/${ENGINE_VERSION}`,
       bank: soundfont.preset.bank,
       program: soundfont.preset.program,
       channels: soundfont.channels,
@@ -44,7 +44,7 @@ async function loadSoundfontStatus() {
   }
   try {
     const selected = mixerState.soundfont.preset || {};
-    const metadata = await window.acorde.inspectSoundfontFile(mixerState.soundfont.path, 'acorde-soundfont/3.4.0', selected.bank, selected.program);
+    const metadata = await window.acorde.inspectSoundfontFile(mixerState.soundfont.path, `acorde-soundfont/${ENGINE_VERSION}`, selected.bank, selected.program);
     const presets = Array.isArray(metadata.presets) ? metadata.presets : [];
     const resolvedPreset = metadata.preset || presets.find((preset) => preset.bank === selected.bank && preset.program === selected.program) || presets[0] || null;
     mixerState.soundfont = { ...mixerState.soundfont, version: metadata.provider_version, checksum: String(metadata.checksum), presetCount: metadata.preset_count, presets, preset: resolvedPreset };

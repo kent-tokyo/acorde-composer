@@ -1,4 +1,29 @@
 // Commands that change the score: clipboard, transpose, tuplets and history.
+// Runs a change to the score and tells the user why when it fails.
+async function attempt(failureMessage, work) {
+  try {
+    await work();
+  } catch (error) {
+    uiAlert(`${failureMessage}: ${userFacingError(error)}`);
+  }
+}
+// Note addresses as the editor keeps them ({ part, staff, measure, voice, note }).
+function voiceAt({ part, staff, measure, voice }) {
+  return currentScore?.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice];
+}
+function noteAt(address) {
+  return voiceAt(address)?.[address.note];
+}
+// The same address as the fields of an engine command.
+function noteTarget({ part, staff, measure, voice, note }, voiceKey = 'voice') {
+  return { part_index: part, staff_index: staff, measure_index: measure, [voiceKey]: voice, note_index: note };
+}
+function resetHistory() {
+  history.past.length = 0;
+  history.future.length = 0;
+  scoreCommands.length = 0;
+  updateHistory();
+}
 function commandHistoryText(command) {
   if (command.type === 'replace_score') return 'Accompaniment';
   if (command.type === 'batch') return `${command.label || 'Batch'} (${command.commands.length} operations)`;
@@ -78,17 +103,13 @@ function pitchFromMidi(midi) {
 }
 async function transposeSelected(semitones) {
   if (!currentScore || !selectedAddress) return;
-  const { part, staff, measure, voice, note } = selectedAddress;
-  const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+  const address = selectedAddress;
+  const item = noteAt(address);
   if (!item || item.is_rest || !item.pitches?.[0]) return;
   const pitch = item.pitches[0];
   const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[pitch.step];
   const midi = (pitch.octave + 1) * 12 + base + pitch.alter + semitones;
-  try {
-    await applyCommand({ type: 'add_pitch', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, pitch: pitchFromMidi(midi) }, 'TransposeNote');
-  } catch (error) {
-    uiAlert(`音高を変更できませんでした: ${userFacingError(error)}`);
-  }
+  await attempt('音高を変更できませんでした', () => applyCommand({ type: 'add_pitch', ...noteTarget(address), pitch: pitchFromMidi(midi) }, 'TransposeNote'));
 }
 async function openTransposeDialog() {
   const prompts = {
@@ -108,44 +129,39 @@ async function deleteSelected() {
   if (!currentScore) return;
   if (contextTarget?.kind === 'measure-text') {
     const { part, staff, measure, textIndex } = contextTarget;
-    try {
+    await attempt('テキストを削除できませんでした', async () => {
       await applyCommand({ type: 'set_measure_text', part_index: part, staff_index: staff, measure_index: measure, text_index: textIndex, text: null }, 'DeleteMeasureText');
       contextTarget = null;
-    } catch (error) {
-      uiAlert(`テキストを削除できませんでした: ${userFacingError(error)}`);
-    }
+    });
     return;
   }
   if (contextTarget?.kind === 'measure') {
     const measureCount = currentScore.parts?.[contextTarget.part]?.staves?.[contextTarget.staff]?.measures?.length || 0;
     if (measureCount <= 1) return;
-    try {
+    await attempt('小節を削除できませんでした', async () => {
       await applyCommand({ type: 'delete_measure', measure_index: contextTarget.measure }, 'DeleteMeasure');
       selectedAddress = null;
       selectedRange = null;
       contextTarget = null;
       refreshSelectionActions();
-    } catch (error) {
-      uiAlert(`小節を削除できませんでした: ${userFacingError(error)}`);
-    }
+    });
     return;
   }
   if (!selectedAddress) return;
-  const { part, staff, measure, voice, note } = selectedAddress;
-  const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+  const address = selectedAddress;
+  const { part, staff, measure, voice } = address;
+  const item = noteAt(address);
   if (!item) return;
-  try {
+  await attempt('削除できませんでした', async () => {
     await applyCommand({ type: 'delete_note', note_id: item.id, part_index: part, staff_index: staff, measure_index: measure, voice }, 'DeleteNote');
     selectedAddress = null;
     refreshSelectionActions();
-  } catch (error) {
-    uiAlert(`削除できませんでした: ${userFacingError(error)}`);
-  }
+  });
 }
 function selectedNoteData() {
   if (!currentScore || !selectedAddress) return null;
-  const { part, staff, measure, voice, note } = selectedAddress;
-  const item = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice]?.[note];
+  const address = selectedAddress;
+  const item = noteAt(address);
   if (!item) return null;
   return { pitch: item.is_rest ? null : item.pitches?.[0] || null, duration: String(item.duration || 'Quarter').toLowerCase(), dot_count: item.dot_count || 0, is_rest: Boolean(item.is_rest) };
 }
@@ -175,14 +191,12 @@ async function pasteNote() {
   const contextAddress = contextTarget ? { part: contextTarget.part, staff: contextTarget.staff, measure: contextTarget.measure, voice: 0, note: -1 } : null;
   if (payload.format === 'acorde-composer-measure-text' && payload.text && contextAddress) {
     const texts = currentScore.parts?.[contextAddress.part]?.staves?.[contextAddress.staff]?.measures?.[contextAddress.measure]?.texts || [];
-    try {
-      await applyCommand(
+    await attempt('テキストを貼り付けできませんでした', () =>
+      applyCommand(
         { type: 'set_measure_text', part_index: contextAddress.part, staff_index: contextAddress.staff, measure_index: contextAddress.measure, text_index: texts.length, text: payload.text },
         'PasteMeasureText',
-      );
-    } catch (error) {
-      uiAlert(`テキストを貼り付けできませんでした: ${userFacingError(error)}`);
-    }
+      ),
+    );
     return;
   }
   if (payload?.format !== 'acorde-composer-note' || !payload.note) return;
@@ -202,15 +216,11 @@ async function pasteNote() {
     dot_count: Number(note.dot_count) || 0,
     is_rest: Boolean(note.is_rest),
   };
-  try {
-    await applyCommand(command, 'PasteNote');
-  } catch (error) {
-    uiAlert(`貼り付けできませんでした: ${userFacingError(error)}`);
-  }
+  await attempt('貼り付けできませんでした', () => applyCommand(command, 'PasteNote'));
 }
 async function applyTupletValue(value) {
   if (!currentScore || !selectedAddress || value === '') return;
-  const { part, staff, measure, voice, note } = selectedAddress;
+  const address = selectedAddress;
   const tuplet =
     value === 'clear'
       ? null
@@ -219,7 +229,7 @@ async function applyTupletValue(value) {
           return { actual_notes, normal_notes };
         })();
   try {
-    await applyCommand({ type: 'set_tuplet', part_index: part, staff_index: staff, measure_index: measure, voice_index: voice, note_index: note, tuplet }, 'SetTuplet');
+    await applyCommand({ type: 'set_tuplet', ...noteTarget(address, 'voice_index'), tuplet }, 'SetTuplet');
   } catch (error) {
     uiAlert(`連符を変更できませんでした: ${userFacingError(error)}`);
   } finally {
@@ -229,15 +239,16 @@ async function applyTupletValue(value) {
 }
 async function enterPitchAtCursor(step) {
   if (!currentScore || !selectedAddress || (toolMode !== 'note' && toolMode !== 'rest')) return;
-  const { part, staff, measure, voice, note } = selectedAddress;
-  const items = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measure]?.voices?.[voice];
+  const address = selectedAddress;
+  const { part, staff, measure, voice, note } = address;
+  const items = voiceAt(address);
   if (!Array.isArray(items)) return;
   const selected = items[note];
   const selectedPitch = selected?.pitches?.[0];
   const isRest = step === null;
   const pitch = isRest ? null : { step, octave: Number(selectedPitch?.octave ?? 4), alter: 0 };
-  try {
-    await applyCommand(
+  await attempt('Note input failed', () =>
+    applyCommand(
       {
         type: 'add_note',
         part_index: part,
@@ -251,25 +262,19 @@ async function enterPitchAtCursor(step) {
         is_rest: isRest,
       },
       isRest ? 'EnterRest' : `Enter${step}`,
-    );
-  } catch (error) {
-    uiAlert(`Note input failed: ${userFacingError(error)}`);
-  }
+    ),
+  );
 }
 async function moveSelectedCrossStaff(direction) {
   if (!currentScore || !selectedAddress) return;
-  const { part, staff, measure, voice, note } = selectedAddress;
+  const address = selectedAddress;
+  const { part, staff } = address;
   const staffCount = currentScore.parts?.[part]?.staves?.length || 0;
   const target = staff + direction;
   if (target < 0 || target >= staffCount) return;
-  try {
-    await applyCommand(
-      { type: 'set_cross_staff', part_index: part, staff_index: staff, measure_index: measure, voice, note_index: note, placement: { target_staff: target, target_voice: null } },
-      direction < 0 ? 'CrossStaffUp' : 'CrossStaffDown',
-    );
-  } catch (error) {
-    uiAlert(`Cross-staff could not be changed: ${userFacingError(error)}`);
-  }
+  await attempt('Cross-staff could not be changed', () =>
+    applyCommand({ type: 'set_cross_staff', ...noteTarget(address), placement: { target_staff: target, target_voice: null } }, direction < 0 ? 'CrossStaffUp' : 'CrossStaffDown'),
+  );
 }
 async function flipSelectedStem() {
   const model = window.AcordeNoteInputToolbar;
@@ -277,7 +282,8 @@ async function flipSelectedStem() {
   if (!model || !workspace || !currentScore || !selectedAddress) return;
   const snapshot = workspace.selectionSnapshot(currentScore, selectedAddress);
   if (!snapshot?.selected || snapshot.kind !== 'note') return;
-  const { part, staff, measure, voice, note } = selectedAddress;
+  const address = selectedAddress;
+  const { part, staff, measure, voice, note } = address;
   const stem = document.querySelector(`#score [data-acorde-kind="note"][data-note-addr="${part}:${staff}:${measure}:${voice}:${note}"] .acorde-stem`);
   const renderedUp = stem ? Number(stem.getAttribute('y2')) < Number(stem.getAttribute('y1')) : null;
   await applySelectionProperty('stem', model.nextStemDirection({ renderedUp, stem: snapshot.stem }));
