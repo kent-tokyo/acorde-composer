@@ -6,8 +6,8 @@ const { spawnSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const output = path.resolve(root, 'src/playground/acorde-wasm');
 const acordeCheckout = path.join(root, 'acorde');
-// 3.4.0 is not tagged yet, so the release commit is pinned (same as ci.yml).
-const PINNED = '997bd858151fd74916085b2ae04d4019276d7c05';
+// An Acorde main commit after 3.4.0 is pinned (same as ci.yml).
+const PINNED = '7abcd9477e824e8b4807e57bd27dfd308828e8c1';
 const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: acordeCheckout, encoding: 'utf8' });
 if (head.status !== 0 || head.stdout.trim() !== PINNED) {
   throw new Error(`An Acorde checkout at ./acorde on commit ${PINNED} is required.`);

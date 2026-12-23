@@ -2,6 +2,12 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.5.0 — 2026-12-23
+
+- Fix: typing a letter, pasting a note, entering a tuplet and MIDI input no longer push notes off the end of a full bar. They write over what is at the cursor, continue into the next bar, and move the selection along.
+- MusicXML round trips keep more of the source (Acorde main after 3.4.0): metronome marks and jumps inside a bar, clef changes, hidden rests, rest positions and authored time signatures.
+- Exported PDF text can be searched, and larger scores fit in the browser.
+
 ## 2.4.0 — 2026-12-23
 
 - Long scores redraw faster after an edit: checking the drawing before it is shown takes about a third of the time.

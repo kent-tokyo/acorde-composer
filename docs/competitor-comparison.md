@@ -1,22 +1,22 @@
 # 競合との比較（2026-12-23）
 
-ComposerのMusicXML処理（`acorde` 3.4.0）を、music21 10.5.3 と MuseScore 3.2 と比べた結果です。再現手順は[scripts/competitor-compare](../scripts/competitor-compare/README.md)にあります。1台のLinux x86_64環境で1回測っただけの開発時の記録です。MuseScore 4 は測定環境で入手できず、比べていません。
+ComposerのMusicXML処理（`acorde` 3.4.0 後の main、7abcd947）を、music21 10.5.3 と MuseScore 3.2 と比べた結果です。再現手順は[scripts/competitor-compare](../scripts/competitor-compare/README.md)にあります。1台のLinux x86_64環境で1回測っただけの開発時の記録です。MuseScore 4 は測定環境で入手できず、比べていません。
 
 ## MusicXMLの往復
 
 対象は178ファイルです。MITライセンスの非公式MusicXMLテストスイート（LilyPondの`input/regression/musicxml`）166件と、`qa/fixtures/notation`の12件を、各ツールで読み込み、書き出し、再読み込みして、要素を元ファイルと照合しました。
 
-| 指標 | acorde 3.4.0 | music21 | MuseScore 3 |
+| 指標 | acorde | music21 | MuseScore 3 |
 | --- | --- | --- | --- |
 | 開けたファイル（178件中） | 178 | 177 | 175 |
-| 全要素を保持できたファイル（3ツールすべてが開けた174件中） | 135 | 148 | 126 |
+| 全要素を保持できたファイル（3ツールすべてが開けた174件中） | 144 | 148 | 126 |
 | 音符の保持（2222個） | 2166 | 2179 | 2063 |
-| 休符の保持（366個） | 352 | 354 | 353 |
+| 休符の保持（366個） | 354 | 354 | 353 |
 | 歌詞の保持（623個） | 612 | 613 | 508 |
-| 音部記号の保持（280個） | 264 | 280 | 275 |
-| 拍子の保持（272個） | 256 | 271 | 255 |
+| 音部記号の保持（280個） | 268 | 280 | 275 |
+| 拍子の保持（272個） | 271 | 271 | 255 |
 
-数字は、元にある要素のうち同じ位置に残った数です。acordeはMuseScore 3より多くのファイルを保ちますが、music21には届きません。差の主因は、音部記号、複合拍子と無拍子、教会旋法と独自の調号、譜表ごとの調号です（[acorde #768](https://github.com/kent-tokyo/acorde/issues/768)）。
+数字は、元にある要素のうち同じ位置に残った数です。acordeはMuseScore 3より多くのファイルを保ちますが、music21には届きません。残る差は、音部記号、独自の調号と譜表ごとの調号、強弱、テンポ、連符、装飾音記号です（[acorde #768](https://github.com/kent-tokyo/acorde/issues/768)）。
 
 ## 読み込みと描画の速度
 

@@ -47,31 +47,35 @@ async function addNoteAtMeasure(measure, event) {
   const target = noteEntryAt(measure, event);
   const isRest = toolMode === 'rest';
   const label = isRest ? 'AddRest' : 'AddNote';
-  const duration = engineDuration($('duration-select').value);
-  const dot_count = $('dot-toggle').checked ? 1 : 0;
   const pitch = isRest ? null : target.pitch;
-  const tuple = $('tuplet-select').value ? $('tuplet-select').value.split(':').map(Number) : null;
-  if (tuple) {
-    // Tuplets are inserted as they are; the bar is not rewritten around them.
-    const command = {
-      type: 'add_note',
-      part_index: target.part,
-      staff_index: target.staff,
-      measure_index: target.measure,
-      voice: target.voice,
-      position: Math.min(target.index, target.items.length),
-      pitch,
-      duration,
-      dot_count,
-      is_rest: isRest,
-      tuplet: { actual_notes: tuple[0], normal_notes: tuple[1] },
-    };
-    await attempt('入力できませんでした', () => applyCommand(command, label));
-    return;
-  }
-  const commands = window.AcordeNoteEntry.plan(currentScore, { ...target, pitch, duration, dot_count }, window.AcordeScoreEditing.noteBeats);
-  if (!commands?.length) return uiAlert('この小節は拍子が曲の先頭より長いため、まだ入力できません。');
-  await applyCommandsInBatches(commands, label);
+  await writeNote({ ...target, pitch, ...toolbarValue() }, label);
+}
+
+// The note value chosen in the toolbar.
+function toolbarValue() {
+  const tuplet = $('tuplet-select').value ? $('tuplet-select').value.split(':').map(Number) : null;
+  return {
+    duration: engineDuration($('duration-select').value),
+    dot_count: $('dot-toggle').checked ? 1 : 0,
+    tuplet: tuplet && { actual_notes: tuplet[0], normal_notes: tuplet[1] },
+  };
+}
+
+// Writes over the bar without changing its length, then moves the selection to
+// what was written so the next entry follows it.
+async function writeNote(entry, label) {
+  const commands = window.AcordeNoteEntry.plan(currentScore, entry, window.AcordeScoreEditing.noteBeats);
+  if (!commands?.length) return uiAlert('ここには入力できません（連符の途中か、拍子が曲の先頭より長い小節です）。');
+  const toolbar = ['duration-select', 'tuplet-select'].map((id) => [id, $(id).value]);
+  const dotted = $('dot-toggle').checked;
+  if (!(await applyCommandsInBatches(commands, label))) return;
+  const address = [entry.part, entry.staff, commands.cursor.measure, entry.voice, commands.cursor.note].join(':');
+  const written = $('score').querySelector(`[data-note-addr="${address}"]`);
+  if (!written) return;
+  selectRenderedNote(written);
+  for (const [id, value] of toolbar) $(id).value = value;
+  $('dot-toggle').checked = dotted;
+  syncNoteInputToolbar();
 }
 
 function removeGhostNote() {
