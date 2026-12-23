@@ -182,6 +182,14 @@ pub(crate) fn edition(
         "right_hand_fingering": right_hand_fingering,
     }))
     .map_err(|error| error.to_string())?;
-    serde_json::to_value(arrange_accordion_edition(score, &options))
-        .map_err(|error| error.to_string())
+    let mut result = arrange_accordion_edition(score, &options);
+    // General MIDI 22 (0-based 21): the edition sounds like an accordion.
+    if let Some(part) = result
+        .score
+        .as_mut()
+        .and_then(|score| score.parts.first_mut())
+    {
+        part.midi_program = 21;
+    }
+    serde_json::to_value(result).map_err(|error| error.to_string())
 }

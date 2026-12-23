@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.7.0 — 2026-12-23
+
+- Arrange: one button makes a complete accordion edition of a one-staff melody (standard bass), with right-hand chords and fingering. Chords come from the score's chord symbols or are proposed from the melody.
+
 ## 2.6.0 — 2026-12-23
 
 - Keyboard note entry: typing starts at the first empty bar without a click, picks the octave nearest the previous note and follows the key signature. Changing the value while entering notes applies to the next note, not the last one.
