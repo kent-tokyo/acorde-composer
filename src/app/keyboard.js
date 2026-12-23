@@ -1,6 +1,12 @@
 // Arrow keys move and transpose the selection; other shortcuts go through the command registry.
 function bindScoreKeys() {
   document.addEventListener('keydown', (event) => {
+    // Ctrl/Cmd with an up or down arrow moves the selection by an octave.
+    if ((event.metaKey || event.ctrlKey) && !event.shiftKey && /^Arrow(Up|Down)$/.test(event.key) && !event.target.matches('textarea, input, select')) {
+      event.preventDefault();
+      transposeSelected(event.key === 'ArrowUp' ? 12 : -12);
+      return;
+    }
     if (event.target.matches('textarea, input, select') || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === 'ArrowUp') {
       event.preventDefault();
