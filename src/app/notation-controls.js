@@ -488,23 +488,20 @@ function installMidiInputControl() {
     const voiceIndex = selectedAddress?.part === activePartIndex && selectedAddress?.staff === staffIndex ? selectedAddress.voice : activeVoiceIndex;
     const voice = staff?.measures?.[measureIndex]?.voices?.[voiceIndex];
     if (!voice) return;
-    const position =
+    const selected =
       selectedAddress?.part === activePartIndex && selectedAddress?.staff === staffIndex && selectedAddress.measure === measureIndex && selectedAddress.voice === voiceIndex
         ? selectedAddress.note
-        : voice.length;
+        : undefined;
     try {
-      await applyCommand(
+      await writeNote(
         {
-          type: 'add_note',
-          part_index: activePartIndex,
-          staff_index: staffIndex,
-          measure_index: measureIndex,
+          part: activePartIndex,
+          staff: staffIndex,
+          measure: measureIndex,
           voice: voiceIndex,
-          position,
+          index: window.AcordeNoteEntry.insertionIndex(voice, selected),
           pitch: pitchFromMidi(midi),
-          duration: 'quarter',
-          dot_count: 0,
-          is_rest: false,
+          ...toolbarValue(),
         },
         'MidiInputNote',
       );

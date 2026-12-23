@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ACORDE_REF: 997bd858151fd74916085b2ae04d4019276d7c05 # 3.4.0, not tagged yet
+  ACORDE_REF: 7abcd9477e824e8b4807e57bd27dfd308828e8c1 # main after 3.4.0
 
 jobs:
   engine:

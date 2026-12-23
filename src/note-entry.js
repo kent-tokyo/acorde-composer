@@ -82,8 +82,10 @@
    * the way MuseScore does: what it covers is replaced, the rest of a covered
    * element becomes rests, and what does not fit is tied into the next bar.
    * `entry` is { part, staff, measure, voice, index, pitch, duration, dot_count }
-   * with `pitch: null` for a rest; `noteBeats` measures an existing element.
-   * Returns null when the bar is longer than the engine can edit.
+   * with `pitch: null` for a rest, plus `tuplet` to write (or fill) a tuplet;
+   * `noteBeats` measures an existing element. The result's `cursor` is where
+   * the next entry follows from. Returns null when it cannot be written without
+   * breaking a tuplet, or the bar is longer than the engine can edit.
    */
   function plan(score, entry, noteBeats) {
     const { part, staff, voice, pitch } = entry;
@@ -97,7 +99,24 @@
     let count = measures.length;
     let measure = entry.measure;
     let index = entry.index;
-    let left = value;
+    const tuplet = entry.tuplet || null;
+    const sameValue = (item) => item?.duration?.toLowerCase() === entry.duration.toLowerCase() && (item.dot_count || 0) === entry.dot_count;
+    const sameTuplet = (item) => !tuplet || (item.tuplet?.actual_notes === tuplet.actual_notes && item.tuplet?.normal_notes === tuplet.normal_notes);
+    // A tuplet member of the same written value is replaced where it stands.
+    const member = measures[measure]?.voices?.[voice]?.[index];
+    if (member?.tuplet && sameValue(member) && sameTuplet(member)) {
+      const address = { part_index: part, staff_index: staff, measure_index: measure, voice };
+      const commands = [
+        { type: 'delete_note', note_id: member.id, ...address },
+        { type: 'add_note', ...address, position: index, pitch, duration: entry.duration, dot_count: entry.dot_count, is_rest: !pitch, tuplet: member.tuplet },
+      ];
+      return Object.assign(commands, { cursor: { measure, note: index } });
+    }
+    // A new tuplet takes the time of `normal_notes` plain values.
+    let left = tuplet ? value * tuplet.normal_notes : value;
+    let cursor = null;
+    // Positions inside a tuplet are not whole numbers of the shortest value.
+    const clean = (beats) => Math.abs(beats * 16 - Math.round(beats * 16)) < EPSILON;
     while (left > EPSILON) {
       const context = contextAt(score, part, staff, measure);
       // The engine cuts a bar at the score's opening meter (acorde's add_note).
@@ -118,18 +137,20 @@
         continue;
       }
       const here = Math.min(left, room);
+      if (tuplet && here < left - EPSILON) return null;
       let end = start;
       let covered = 0;
       while (end < items.length && covered < here - EPSILON) covered += noteBeats(items[end++]);
+      if (!clean(onset) || !clean(onset + covered)) return null;
       const address = { part_index: part, staff_index: staff, measure_index: measure, voice };
       for (let at = end - 1; at >= start; at -= 1) edits.push({ type: 'delete_note', note_id: items[at].id, ...address });
-      const written = lengths(here);
+      const written = tuplet ? Array.from({ length: tuplet.actual_notes }, () => ({ duration: entry.duration, dot_count: entry.dot_count, tuplet })) : lengths(here);
       const after = lengths(Math.max(0, covered - here));
       // A voice that stops short of the bar line is filled up with rests.
       const total = items.reduce((sum, note) => sum + noteBeats(note), 0) - covered + here + Math.max(0, covered - here);
       const padding = end >= items.length ? lengths(Math.max(0, capacity - total)) : [];
       let position = start;
-      for (const piece of [...written.map((item) => ({ ...item, note: pitch })), ...[...after, ...padding].map((item) => ({ ...item, note: null }))]) {
+      for (const piece of [...written.map((item, at) => ({ ...item, note: tuplet && at ? null : pitch })), ...[...after, ...padding].map((item) => ({ ...item, note: null }))]) {
         edits.push({
           type: 'add_note',
           ...address,
@@ -138,11 +159,13 @@
           duration: piece.duration,
           dot_count: piece.dot_count,
           is_rest: !piece.note,
+          ...(piece.tuplet ? { tuplet: piece.tuplet } : {}),
         });
         position += 1;
       }
       left -= here;
-      if (pitch) {
+      cursor = { measure, note: start + (tuplet ? 0 : written.length - 1) };
+      if (pitch && !tuplet) {
         for (let piece = 0; piece < written.length; piece += 1) {
           if (piece < written.length - 1 || left > EPSILON) ties.push({ type: 'toggle_tie', ...address, note_index: start + piece });
         }
@@ -150,7 +173,16 @@
       measure += 1;
       index = 0;
     }
-    return [...edits, ...ties];
+    return Object.assign([...edits, ...ties], { cursor });
+  }
+
+  // Where typing, pasting or MIDI writes: over a selected rest, after a
+  // selected note, and at the first rest of a bar with nothing selected.
+  function insertionIndex(items, selected) {
+    if (items[selected]) return items[selected].is_rest ? selected : selected + 1;
+    if (selected === -1) return 0;
+    const rest = items.findIndex((item) => item.is_rest);
+    return rest < 0 ? items.length : rest;
   }
 
   /**
@@ -165,5 +197,5 @@
     return { type: 'paste_voice', part_index: address.part, staff_index: address.staff, measure_index: address.measure, voice_index: address.voice, notes };
   }
 
-  return { contextAt, pitchAt, lengths, plan, repitch };
+  return { contextAt, pitchAt, lengths, plan, insertionIndex, repitch };
 });

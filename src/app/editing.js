@@ -164,7 +164,13 @@ function selectedNoteData() {
   const address = selectedAddress;
   const item = noteAt(address);
   if (!item) return null;
-  return { pitch: item.is_rest ? null : item.pitches?.[0] || null, duration: String(item.duration || 'Quarter').toLowerCase(), dot_count: item.dot_count || 0, is_rest: Boolean(item.is_rest) };
+  return {
+    pitch: item.is_rest ? null : item.pitches?.[0] || null,
+    duration: String(item.duration || 'Quarter').toLowerCase(),
+    dot_count: item.dot_count || 0,
+    is_rest: Boolean(item.is_rest),
+    tuplet: item.tuplet || null,
+  };
 }
 async function copySelected() {
   if (contextTarget?.kind === 'measure-text') {
@@ -205,19 +211,16 @@ async function pasteNote() {
   const voice = currentScore.parts?.[target.part]?.staves?.[target.staff]?.measures?.[target.measure]?.voices?.[target.voice];
   if (!voice) return;
   const note = payload.note;
-  const command = {
-    type: 'add_note',
-    part_index: target.part,
-    staff_index: target.staff,
-    measure_index: target.measure,
-    voice: target.voice,
-    position: Math.min(voice.length, target.note + 1),
+  const value = String(note.duration || 'Quarter').toLowerCase();
+  const entry = {
+    ...target,
+    index: window.AcordeNoteEntry.insertionIndex(voice, target.note),
     pitch: note.is_rest ? null : note.pitch,
-    duration: note.duration,
+    duration: engineDuration(value),
     dot_count: Number(note.dot_count) || 0,
-    is_rest: Boolean(note.is_rest),
+    tuplet: note.tuplet || null,
   };
-  await attempt('貼り付けできませんでした', () => applyCommand(command, 'PasteNote'));
+  await writeNote(entry, 'PasteNote');
 }
 async function applyTupletValue(value) {
   if (!currentScore || !selectedAddress || value === '') return;
@@ -241,30 +244,17 @@ async function applyTupletValue(value) {
 async function enterPitchAtCursor(step) {
   if (!currentScore || !selectedAddress || (toolMode !== 'note' && toolMode !== 'rest')) return;
   const address = selectedAddress;
-  const { part, staff, measure, voice, note } = address;
   const items = voiceAt(address);
   if (!Array.isArray(items)) return;
-  const selected = items[note];
-  const selectedPitch = selected?.pitches?.[0];
   const isRest = step === null;
-  const pitch = isRest ? null : { step, octave: Number(selectedPitch?.octave ?? 4), alter: 0 };
-  await attempt('Note input failed', () =>
-    applyCommand(
-      {
-        type: 'add_note',
-        part_index: part,
-        staff_index: staff,
-        measure_index: measure,
-        voice,
-        position: Math.min(items.length, note + 1),
-        pitch,
-        duration: engineDuration($('duration-select').value),
-        dot_count: $('dot-toggle').checked ? 1 : 0,
-        is_rest: isRest,
-      },
-      isRest ? 'EnterRest' : `Enter${step}`,
-    ),
-  );
+  // The octave of the last pitch up to the cursor.
+  const previous = items
+    .slice(0, address.note + 1)
+    .reverse()
+    .find((item) => item.pitches?.length);
+  const pitch = isRest ? null : { step, octave: Number(previous?.pitches[0].octave ?? 4), alter: 0 };
+  const index = window.AcordeNoteEntry.insertionIndex(items, address.note);
+  await writeNote({ ...address, index, pitch, ...toolbarValue() }, isRest ? 'EnterRest' : `Enter${step}`);
 }
 async function moveSelectedCrossStaff(direction) {
   if (!currentScore || !selectedAddress) return;
