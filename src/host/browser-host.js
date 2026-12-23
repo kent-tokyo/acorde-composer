@@ -55,19 +55,9 @@ const DEFAULT_MENU_STATE = Object.freeze({
 });
 const VERSION = typeof __ACORDE_COMPOSER_VERSION__ === 'string' ? __ACORDE_COMPOSER_VERSION__ : 'dev';
 
-function installBrowserHost() {
-  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  const platform = isMac ? 'darwin' : 'linux';
-  const scriptUrl = document.currentScript?.src || document.baseURI;
-  const engine = createEngineClient({ workerUrl: new URL('../../engine/engine-worker.js', scriptUrl) });
-  const encoder = new TextEncoder();
-  const call = (request, bytes = null) => {
-    if (!bytes) assertEngineRequestSize(encoder.encode(JSON.stringify(request)).byteLength);
-    return engine.request(request, bytes);
-  };
-
-  // Files the user picked during this page session, addressed by a token the
-  // renderer treats as an opaque path (SoundFonts, OMR inputs).
+// Files the user picked during this page session, addressed by a token the
+// renderer treats as an opaque path (SoundFonts, OMR inputs).
+function createPickedFiles() {
   const pickedFiles = new Map();
   let nextPickedFile = 1;
   const rememberPicked = (file) => {
@@ -75,18 +65,21 @@ function installBrowserHost() {
     pickedFiles.set(token, file);
     return token;
   };
+  function pickedFile(token) {
+    const file = pickedFiles.get(token);
+    const asset = inspectSoundfontAsset(token, file ? { isFile: true, size: file.size } : null);
+    return { file, asset };
+  }
+  async function soundfontBytes(token) {
+    const { file, asset } = pickedFile(token);
+    if (!asset.exists) throw new Error(`SoundFont asset is not loadable: ${asset.reason}`);
+    return new Uint8Array(await file.arrayBuffer());
+  }
+  return { rememberPicked, pickedFile, soundfontBytes };
+}
 
-  let documentHandle = null;
-  // lastModified of the open file as this page last read or wrote it, to notice
-  // changes made by another program before overwriting them.
-  let documentModified = null;
-  const modifiedAt = async (handle) => {
-    try {
-      return (await handle.getFile()).lastModified;
-    } catch {
-      return null;
-    }
-  };
+// The in-page menu bar, its state, and the score context menu.
+function createHostMenu({ isMac, platform }) {
   let menuLanguage = 'en';
   let menuState = DEFAULT_MENU_STATE;
   const menuListeners = new Set();
@@ -110,19 +103,6 @@ function installBrowserHost() {
     true,
   );
 
-  let loadedFonts = null;
-  const pdfFonts = () =>
-    (loadedFonts ||= Promise.all(
-      PDF_FONTS.map(async (name) => {
-        const response = await fetch(new URL(`../../fonts/${name}`, scriptUrl));
-        if (!response.ok) throw new Error(`could not load the PDF font ${name}`);
-        return new Uint8Array(await response.arrayBuffer());
-      }),
-    ).catch((error) => {
-      loadedFonts = null;
-      throw error;
-    }));
-
   async function renderMenu() {
     const recentFiles = (await readRecentFiles()).map(({ name, openedAt }) => ({ name, path: name, openedAt }));
     menuBar.render(
@@ -137,6 +117,116 @@ function installBrowserHost() {
       }),
     );
   }
+  const onCommand = (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    menuListeners.add(callback);
+    return () => menuListeners.delete(callback);
+  };
+  const setLanguage = async (language) => {
+    menuLanguage = normalizeMenuLanguage(language);
+    await renderMenu();
+    return menuLanguage;
+  };
+  const setState = async (state = {}) => {
+    const next = {
+      hasScore: state.hasScore === true,
+      hasSelection: state.hasSelection === true,
+      canUndo: state.canUndo === true,
+      canRedo: state.canRedo === true,
+      palettesVisible: state.palettesVisible !== false,
+      propertiesVisible: state.propertiesVisible !== false,
+      historyVisible: state.historyVisible === true,
+      mixerVisible: state.mixerVisible === true,
+      playbackControlsVisible: state.playbackControlsVisible !== false,
+      noteInputVisible: state.noteInputVisible !== false,
+      statusBarVisible: state.statusBarVisible !== false,
+      navigatorVisible: state.navigatorVisible !== false,
+      sectionSelectionAvailable: state.sectionSelectionAvailable === true,
+      shortcutOverrides: normalizeShortcutOverrides(state.shortcutOverrides),
+    };
+    if (JSON.stringify(next) !== JSON.stringify(menuState)) {
+      menuState = next;
+      await renderMenu();
+    }
+    return next;
+  };
+  const showScoreMenu = async (state = {}) => {
+    const target = document.activeElement?.getBoundingClientRect?.();
+    const point = lastPointer.x || lastPointer.y ? lastPointer : { x: target?.left ?? 0, y: target?.bottom ?? 0 };
+    showContextMenu(buildScoreContextMenuTemplate({ send: sendMenuCommand, state, language: menuLanguage, platform }), { ...point, isMac });
+    return true;
+  };
+  const mount = () => {
+    const attach = () => {
+      document.body.prepend(menuBar.element);
+      void renderMenu();
+    };
+    if (document.body) attach();
+    else document.addEventListener('DOMContentLoaded', attach, { once: true });
+  };
+  return { renderMenu, onCommand, setLanguage, setState, showScoreMenu, mount };
+}
+
+// The fonts to embed in PDFs, fetched once and retried after a failure.
+function createPdfFontLoader(scriptUrl) {
+  let loadedFonts = null;
+  const pdfFonts = () =>
+    (loadedFonts ||= Promise.all(
+      PDF_FONTS.map(async (name) => {
+        const response = await fetch(new URL(`../../fonts/${name}`, scriptUrl));
+        if (!response.ok) throw new Error(`could not load the PDF font ${name}`);
+        return new Uint8Array(await response.arrayBuffer());
+      }),
+    ).catch((error) => {
+      loadedFonts = null;
+      throw error;
+    }));
+  return pdfFonts;
+}
+
+// Parses an opened file with the engine operation for its format; `bytes` is set for binary formats.
+async function parseScore(call, { extension, content, bytes }) {
+  const binary = bytes !== null;
+  let report =
+    extension === '.abc'
+      ? await call({ op: 'parse_abc_report', text: content })
+      : extension === '.mxl'
+        ? await call({ op: 'parse_mxl_report' }, bytes)
+        : binary
+          ? await call({ op: 'parse_midi_report' }, bytes)
+          : await call({ op: 'parse_musicxml_report', xml: content });
+  if (!binary && extension !== '.abc') report = addComposerImportWarnings(report, content);
+  return report;
+}
+
+// What writing the freshly opened score back would drop; editing is not involved.
+async function checkSaveLosses(call, report, { isMusicXml, extension, content, bytes }) {
+  if (!isMusicXml && extension !== '.mxl') return { report, losses: [] };
+  let losses;
+  try {
+    const source = isMusicXml ? content : await musicXmlFromMxl(bytes);
+    const written = await call({ op: 'serialize_musicxml', score: report.score });
+    losses = [...notationLosses(source, written), ...contentChanges(source, written)];
+  } catch (error) {
+    console.warn(`[acorde] could not compare the saved form: ${error?.message || error}`);
+    losses = [uncheckedLoss(error)];
+  }
+  return { report: { ...report, diagnostics: [...losses, ...(report.diagnostics || [])] }, losses };
+}
+
+// The open document: which file it came from and whether Save may write back to it.
+function createDocumentSession({ call, engine, onRecentChanged }) {
+  let documentHandle = null;
+  // lastModified of the open file as this page last read or wrote it, to notice
+  // changes made by another program before overwriting them.
+  let documentModified = null;
+  const modifiedAt = async (handle) => {
+    try {
+      return (await handle.getFile()).lastModified;
+    } catch {
+      return null;
+    }
+  };
 
   async function openScoreFile(file, handle) {
     assertScoreSize(file.size);
@@ -144,16 +234,8 @@ function installBrowserHost() {
     const binary = extension === '.mid' || extension === '.midi' || extension === '.mxl';
     const bytes = binary ? new Uint8Array(await file.arrayBuffer()) : null;
     const content = binary ? null : await file.text();
-    let report =
-      extension === '.abc'
-        ? await call({ op: 'parse_abc_report', text: content })
-        : extension === '.mxl'
-          ? await call({ op: 'parse_mxl_report' }, bytes)
-          : binary
-            ? await call({ op: 'parse_midi_report' }, bytes)
-            : await call({ op: 'parse_musicxml_report', xml: content });
-    if (!binary && extension !== '.abc') report = addComposerImportWarnings(report, content);
-    const score = report.score;
+    const parsed = await parseScore(call, { extension, content, bytes });
+    const score = parsed.score;
     // If the new score cannot be drawn, the screen keeps the old one, and the engine must too.
     const previous = engine.sessionScore();
     await call({ op: 'load_score', score });
@@ -165,39 +247,95 @@ function installBrowserHost() {
       throw error;
     }
     const isMusicXml = !binary && extension !== '.abc';
-    // What writing the freshly opened score back would drop; editing is not involved.
-    let losses = [];
-    if (isMusicXml || extension === '.mxl') {
-      try {
-        const source = isMusicXml ? content : await musicXmlFromMxl(bytes);
-        const written = await call({ op: 'serialize_musicxml', score });
-        losses = [...notationLosses(source, written), ...contentChanges(source, written)];
-        report = { ...report, diagnostics: [...losses, ...(report.diagnostics || [])] };
-      } catch (error) {
-        console.warn(`[acorde] could not compare the saved form: ${error?.message || error}`);
-        losses = [uncheckedLoss(error)];
-        report = { ...report, diagnostics: [...losses, ...(report.diagnostics || [])] };
-      }
-    }
+    const { report, losses } = await checkSaveLosses(call, parsed, { isMusicXml, extension, content, bytes });
     documentHandle = isMusicXml ? handle : null;
     documentModified = documentHandle ? file.lastModified : null;
     if (handle) {
       await rememberRecentFile(handle);
-      void renderMenu();
+      onRecentChanged();
     }
     return { filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report, svg, losses };
   }
 
-  function pickedFile(token) {
-    const file = pickedFiles.get(token);
-    const asset = inspectSoundfontAsset(token, file ? { isFile: true, size: file.size } : null);
-    return { file, asset };
+  const open = async () => {
+    const picked = await pickFile(SCORE_FILTERS);
+    return picked ? openScoreFile(picked.file, picked.handle) : null;
+  };
+  const openRecent = async (index) => {
+    const items = await readRecentFiles();
+    if (!Number.isInteger(index) || index < 0 || index >= items.length) throw new Error('Recent file index is invalid');
+    const handle = items[index].handle;
+    return openScoreFile(await fileFromHandle(handle), handle);
+  };
+  const create = async (template = 'piano', options = {}) => {
+    const xml = buildNewScoreXml(template, { fifths: options?.fifths, beats: options?.beats, beatType: options?.beatType });
+    const report = await call({ op: 'parse_musicxml_report', xml });
+    await call({ op: 'load_score', score: report.score });
+    const svg = await call({ op: 'render_current', width: 900 });
+    documentHandle = null;
+    return { score: report.score, report, svg };
+  };
+  const save = async ({ suggestedName, content, saveAs = false, copy = false } = {}) => {
+    if (typeof content !== 'string') throw new TypeError('MusicXML document content is required');
+    // "Save a copy" always asks for a target and never retargets the open document.
+    const handle = saveAs || copy ? null : documentHandle;
+    if (handle && documentModified !== null) {
+      const current = await modifiedAt(handle);
+      if (current !== null && current !== documentModified && !window.confirm(`${handle.name} was changed outside Composer. Overwrite it?`)) return null;
+    }
+    const saved = await saveFile({ suggestedName: suggestedName || 'score.musicxml', data: content, mime: MUSICXML_FILTERS[0].mime, filters: MUSICXML_FILTERS, handle });
+    if (!saved) return null;
+    if (!copy && saved.handle) {
+      documentHandle = saved.handle;
+      await rememberRecentFile(saved.handle);
+      documentModified = await modifiedAt(saved.handle);
+      onRecentChanged();
+    }
+    return saved.name;
+  };
+  const detach = () => {
+    documentHandle = null;
+    documentModified = null;
+  };
+  return { openScoreFile, open, openRecent, create, save, detach };
+}
+
+// Offline support and opening files from the OS, when the app is installed or published.
+function installAppIntegration(scriptUrl, openScoreFile) {
+  // Offline support for the published site; skipped on local development servers.
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    void registerAppUpdates(new URL('../../sw.js', scriptUrl));
   }
-  async function soundfontBytes(token) {
-    const { file, asset } = pickedFile(token);
-    if (!asset.exists) throw new Error(`SoundFont asset is not loadable: ${asset.reason}`);
-    return new Uint8Array(await file.arrayBuffer());
+  // Installed app: open a score the OS launched us with (manifest file_handlers).
+  if ('launchQueue' in window) {
+    window.launchQueue.setConsumer(async ({ files = [] } = {}) => {
+      const handle = files[0];
+      if (!handle) return;
+      try {
+        const result = await openScoreFile(await handle.getFile(), handle);
+        window.applyOpenedScoreResult?.(result);
+      } catch (error) {
+        console.error(`[acorde] could not open the launched file: ${error?.message || error}`);
+      }
+    });
   }
+}
+
+function installBrowserHost() {
+  const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  const platform = isMac ? 'darwin' : 'linux';
+  const scriptUrl = document.currentScript?.src || document.baseURI;
+  const engine = createEngineClient({ workerUrl: new URL('../../engine/engine-worker.js', scriptUrl) });
+  const encoder = new TextEncoder();
+  const call = (request, bytes = null) => {
+    if (!bytes) assertEngineRequestSize(encoder.encode(JSON.stringify(request)).byteLength);
+    return engine.request(request, bytes);
+  };
+
+  const { rememberPicked, pickedFile, soundfontBytes } = createPickedFiles();
+  const menu = createHostMenu({ isMac, platform });
+  const documents = createDocumentSession({ call, engine, onRecentChanged: () => void menu.renderMenu() });
+  const pdfFonts = createPdfFontLoader(scriptUrl);
   const toBytes = (data) => (data instanceof Uint8Array ? data : Uint8Array.from(data || []));
 
   window.acorde = {
@@ -205,90 +343,23 @@ function installBrowserHost() {
     inspectEngine: () => call({ op: 'inspect_engine' }),
     clipboardRead: () => navigator.clipboard?.readText?.() ?? Promise.resolve(''),
     clipboardWrite: (text) => navigator.clipboard?.writeText?.(String(text ?? '')) ?? Promise.resolve(),
-    onMenuCommand: (callback) => {
-      if (typeof callback !== 'function') return () => {};
-      menuListeners.add(callback);
-      return () => menuListeners.delete(callback);
-    },
-    setApplicationLanguage: async (language) => {
-      menuLanguage = normalizeMenuLanguage(language);
-      await renderMenu();
-      return menuLanguage;
-    },
-    setApplicationMenuState: async (state = {}) => {
-      const next = {
-        hasScore: state.hasScore === true,
-        hasSelection: state.hasSelection === true,
-        canUndo: state.canUndo === true,
-        canRedo: state.canRedo === true,
-        palettesVisible: state.palettesVisible !== false,
-        propertiesVisible: state.propertiesVisible !== false,
-        historyVisible: state.historyVisible === true,
-        mixerVisible: state.mixerVisible === true,
-        playbackControlsVisible: state.playbackControlsVisible !== false,
-        noteInputVisible: state.noteInputVisible !== false,
-        statusBarVisible: state.statusBarVisible !== false,
-        navigatorVisible: state.navigatorVisible !== false,
-        sectionSelectionAvailable: state.sectionSelectionAvailable === true,
-        shortcutOverrides: normalizeShortcutOverrides(state.shortcutOverrides),
-      };
-      if (JSON.stringify(next) !== JSON.stringify(menuState)) {
-        menuState = next;
-        await renderMenu();
-      }
-      return next;
-    },
+    onMenuCommand: (callback) => menu.onCommand(callback),
+    setApplicationLanguage: (language) => menu.setLanguage(language),
+    setApplicationMenuState: (state) => menu.setState(state),
     closeWindow: async () => false,
     clearRecentFiles: async () => {
       await clearRecentFiles();
-      await renderMenu();
+      await menu.renderMenu();
       return true;
     },
-    showScoreContextMenu: async (state = {}) => {
-      const target = document.activeElement?.getBoundingClientRect?.();
-      const point = lastPointer.x || lastPointer.y ? lastPointer : { x: target?.left ?? 0, y: target?.bottom ?? 0 };
-      showContextMenu(buildScoreContextMenuTemplate({ send: sendMenuCommand, state, language: menuLanguage, platform }), { ...point, isMac });
-      return true;
-    },
+    showScoreContextMenu: (state) => menu.showScoreMenu(state),
     arrangementPresets: () => call({ op: 'arrangement_presets' }),
     arrangeScore: ({ score, preset, chords, simplify = false }) => call({ op: 'arrange', score, preset, chords, simplify }),
-    newScore: async (template = 'piano', options = {}) => {
-      const xml = buildNewScoreXml(template, { fifths: options?.fifths, beats: options?.beats, beatType: options?.beatType });
-      const report = await call({ op: 'parse_musicxml_report', xml });
-      await call({ op: 'load_score', score: report.score });
-      const svg = await call({ op: 'render_current', width: 900 });
-      documentHandle = null;
-      return { score: report.score, report, svg };
-    },
-    openScore: async () => {
-      const picked = await pickFile(SCORE_FILTERS);
-      return picked ? openScoreFile(picked.file, picked.handle) : null;
-    },
-    openRecentScore: async (index) => {
-      const items = await readRecentFiles();
-      if (!Number.isInteger(index) || index < 0 || index >= items.length) throw new Error('Recent file index is invalid');
-      const handle = items[index].handle;
-      return openScoreFile(await fileFromHandle(handle), handle);
-    },
+    newScore: (template, options) => documents.create(template, options),
+    openScore: () => documents.open(),
+    openRecentScore: (index) => documents.openRecent(index),
     recentFiles: async () => (await readRecentFiles()).map(({ name, openedAt }) => ({ name, path: name, openedAt })),
-    saveDocument: async ({ suggestedName, content, saveAs = false, copy = false } = {}) => {
-      if (typeof content !== 'string') throw new TypeError('MusicXML document content is required');
-      // "Save a copy" always asks for a target and never retargets the open document.
-      const handle = saveAs || copy ? null : documentHandle;
-      if (handle && documentModified !== null) {
-        const current = await modifiedAt(handle);
-        if (current !== null && current !== documentModified && !window.confirm(`${handle.name} was changed outside Composer. Overwrite it?`)) return null;
-      }
-      const saved = await saveFile({ suggestedName: suggestedName || 'score.musicxml', data: content, mime: MUSICXML_FILTERS[0].mime, filters: MUSICXML_FILTERS, handle });
-      if (!saved) return null;
-      if (!copy && saved.handle) {
-        documentHandle = saved.handle;
-        await rememberRecentFile(saved.handle);
-        documentModified = await modifiedAt(saved.handle);
-        void renderMenu();
-      }
-      return saved.name;
-    },
+    saveDocument: (request) => documents.save(request),
     saveScore: async ({ suggestedName, content }) =>
       (await saveFile({ suggestedName: suggestedName || 'score.musicxml', data: content, mime: MUSICXML_FILTERS[0].mime, filters: MUSICXML_FILTERS }))?.name ?? null,
     saveSupportBundle: async ({ suggestedName, diagnostics, releaseQa } = {}) => {
@@ -328,10 +399,7 @@ function installBrowserHost() {
     loadScore: (score) => call({ op: 'load_score', score }),
     replaceScore: (score) => call({ op: 'replace_score', score }),
     // The score on screen no longer comes from the opened file, so Save must ask where.
-    detachDocument: () => {
-      documentHandle = null;
-      documentModified = null;
-    },
+    detachDocument: () => documents.detach(),
     extractPart: (score, partIndex) => call({ op: 'extract_part', score, part_index: partIndex }),
     setInstrument: (score, partIndex, semitones) => call({ op: 'set_instrument', score, part_index: partIndex, semitones }),
     serializeCurrent: () => call({ op: 'serialize_current' }),
@@ -383,29 +451,8 @@ function installBrowserHost() {
   };
 
   document.documentElement.classList.add('acorde-browser-host');
-  // Offline support for the published site; skipped on local development servers.
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
-    void registerAppUpdates(new URL('../../sw.js', scriptUrl));
-  }
-  // Installed app: open a score the OS launched us with (manifest file_handlers).
-  if ('launchQueue' in window) {
-    window.launchQueue.setConsumer(async ({ files = [] } = {}) => {
-      const handle = files[0];
-      if (!handle) return;
-      try {
-        const result = await openScoreFile(await handle.getFile(), handle);
-        window.applyOpenedScoreResult?.(result);
-      } catch (error) {
-        console.error(`[acorde] could not open the launched file: ${error?.message || error}`);
-      }
-    });
-  }
-  const mountMenuBar = () => {
-    document.body.prepend(menuBar.element);
-    void renderMenu();
-  };
-  if (document.body) mountMenuBar();
-  else document.addEventListener('DOMContentLoaded', mountMenuBar, { once: true });
+  installAppIntegration(scriptUrl, documents.openScoreFile);
+  menu.mount();
 }
 
 installBrowserHost();
