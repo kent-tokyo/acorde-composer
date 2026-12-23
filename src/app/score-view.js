@@ -140,12 +140,11 @@ function updateRenderedScore(svg) {
   if (paged) $('score').replaceChildren(...svg.map(sanitizedScoreSvg));
   else $('score').replaceChildren(sanitizedScoreSvg(svg));
   document.querySelector('.score-paper')?.classList.toggle('page-view', paged);
-  $('score')
-    .querySelectorAll(':scope > svg')
-    .forEach((interactiveSvg, index) => {
-      interactiveSvg.setAttribute('role', 'group');
-      interactiveSvg.setAttribute('aria-label', paged ? `Score page ${index + 1}` : interactiveSvg.querySelector('title')?.textContent || 'Editable score');
-    });
+  const interactiveSvgs = [...$('score').querySelectorAll(':scope > svg')];
+  interactiveSvgs.forEach((interactiveSvg, index) => {
+    interactiveSvg.setAttribute('role', 'group');
+    interactiveSvg.setAttribute('aria-label', paged ? `Score page ${index + 1}` : interactiveSvg.querySelector('title')?.textContent || 'Editable score');
+  });
   if (paged) installPageHitAreas();
   else installMeasureHitAreas();
   playbackNoteByAddress.clear();
@@ -156,240 +155,20 @@ function updateRenderedScore(svg) {
   renderNavigator();
   renderTimeline();
   renderDocumentTabs();
-  $('score')
-    .querySelectorAll('[data-acorde-kind="note"]')
-    .forEach((note) => {
-      playbackNoteByAddress.set(note.dataset.noteAddr, note);
-      note.setAttribute('tabindex', '0');
-      note.setAttribute('role', 'button');
-      note.setAttribute('aria-label', `Score note, measure ${Number(note.dataset.measure) + 1}, voice ${Number(note.dataset.voice) + 1}, note ${Number(note.dataset.note) + 1}`);
-      note.addEventListener('click', async (event) => {
-        const address = ['part', 'staff', 'measure', 'voice', 'note'].reduce((value, key) => ({ ...value, [key]: Number(note.dataset[key]) }), {});
-        window.dispatchEvent(new CustomEvent('score-note-click', { detail: address }));
-        if (toolMode === 'tie') {
-          await attempt('タイを変更できませんでした', () => applyCommand({ type: 'toggle_tie', ...noteTarget(address) }, 'ToggleTie'));
-          return;
-        }
-        if (toolMode === 'slur') {
-          if (!slurStart) {
-            slurStart = address;
-            selectRenderedNote(note);
-            return;
-          }
-          await attempt('スラーを変更できませんでした', async () => {
-            await applyCommand({ type: 'toggle_slur', start: slurStart, end: address }, 'ToggleSlur');
-            slurStart = null;
-          });
-          return;
-        }
-        if (toolMode === 'hairpin') {
-          if (!hairpinStart) {
-            hairpinStart = address;
-            selectRenderedNote(note);
-            return;
-          }
-          if (
-            hairpinStart.part !== address.part ||
-            hairpinStart.staff !== address.staff ||
-            hairpinStart.measure !== address.measure ||
-            hairpinStart.voice !== address.voice ||
-            hairpinStart.note >= address.note
-          ) {
-            hairpinStart = address;
-            selectRenderedNote(note);
-            return;
-          }
-          await attempt('ヘアピンを変更できませんでした', async () => {
-            await applyCommand(
-              {
-                type: 'add_hairpin',
-                part_index: address.part,
-                staff_index: address.staff,
-                measure_index: address.measure,
-                voice: address.voice,
-                start_note_idx: hairpinStart.note,
-                end_note_idx: address.note,
-                kind: $('hairpin-kind').value,
-              },
-              'AddHairpin',
-            );
-            hairpinStart = null;
-          });
-          return;
-        }
-        if (toolMode === 'ottava') {
-          if (!ottavaStart) {
-            ottavaStart = address;
-            selectRenderedNote(note);
-            return;
-          }
-          if (
-            ottavaStart.part !== address.part ||
-            ottavaStart.staff !== address.staff ||
-            ottavaStart.measure !== address.measure ||
-            ottavaStart.voice !== address.voice ||
-            ottavaStart.note >= address.note
-          ) {
-            ottavaStart = address;
-            selectRenderedNote(note);
-            return;
-          }
-          const start = ottavaStart;
-          const selectedKind = $('ottava-kind').value;
-          const clearing = selectedKind === 'clear';
-          await attempt('オッターヴァを変更できませんでした', async () => {
-            await applyCommand(
-              {
-                type: 'batch',
-                label: clearing ? 'ClearOttava' : 'SetOttava',
-                commands: [
-                  {
-                    type: 'set_ottava',
-                    ...noteTarget(start),
-                    ottava_start: clearing ? null : selectedKind,
-                    ottava_end: false,
-                  },
-                  {
-                    type: 'set_ottava',
-                    ...noteTarget(address),
-                    ottava_start: null,
-                    ottava_end: clearing ? false : true,
-                  },
-                ],
-              },
-              clearing ? 'ClearOttava' : 'SetOttava',
-            );
-            ottavaStart = null;
-          });
-          return;
-        }
-        if (toolMode === 'pedal') {
-          if (!pedalStart) {
-            pedalStart = address;
-            selectRenderedNote(note);
-            return;
-          }
-          if (
-            pedalStart.part !== address.part ||
-            pedalStart.staff !== address.staff ||
-            pedalStart.measure !== address.measure ||
-            pedalStart.voice !== address.voice ||
-            pedalStart.note >= address.note
-          ) {
-            pedalStart = address;
-            selectRenderedNote(note);
-            return;
-          }
-          await attempt('ペダルを変更できませんでした', async () => {
-            await applyCommand(
-              {
-                type: 'add_pedal',
-                part_index: address.part,
-                staff_index: address.staff,
-                measure_index: address.measure,
-                voice: address.voice,
-                start_note_idx: pedalStart.note,
-                end_note_idx: address.note,
-              },
-              'AddPedal',
-            );
-            pedalStart = null;
-          });
-          return;
-        }
-        selectRenderedNote(note, event.shiftKey);
-      });
-      note.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          selectRenderedNote(note, event.shiftKey);
-        } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-          event.preventDefault();
-          showScoreContextMenuForTarget(note);
-        }
-      });
-    });
-  const addAtMeasure = async (measure, event) => {
-    if (toolMode === 'select') return;
-    event.stopPropagation();
-    if (!currentScore) return;
-    const part = Number(measure.dataset.part);
-    const staff = Number(measure.dataset.staff);
-    const measureIndex = Number(measure.dataset.measure);
-    const voices = currentScore.parts?.[part]?.staves?.[staff]?.measures?.[measureIndex]?.voices || [];
-    const voiceIndex = Math.min(activeVoiceIndex, Math.max(0, voices.length - 1));
-    const voice = voices[voiceIndex] || [];
-    const isRest = toolMode === 'rest';
-    const bounds = measure.getBoundingClientRect();
-    const ratio = bounds.width ? Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)) : 0;
-    const position = Math.round(ratio * voice.length);
-    const tuple = $('tuplet-select').value ? $('tuplet-select').value.split(':').map(Number) : null;
-    const command = {
-      type: 'add_note',
-      part_index: part,
-      staff_index: staff,
-      measure_index: measureIndex,
-      voice: voiceIndex,
-      position,
-      pitch: isRest ? null : { step: 'C', octave: 4, alter: 0 },
-      duration: engineDuration($('duration-select').value),
-      dot_count: $('dot-toggle').checked ? 1 : 0,
-      is_rest: isRest,
-      tuplet: tuple ? { actual_notes: tuple[0], normal_notes: tuple[1] } : null,
-    };
-    await attempt('入力できませんでした', () => applyCommand(command, isRest ? 'AddRest' : 'AddNote'));
-  };
-  const measureHitAreas = [...$('score').querySelectorAll('.acorde-measure-hit-area')];
-  measureHitAreas.forEach((measure) => {
-    measure.setAttribute('tabindex', '0');
-    measure.setAttribute('role', 'button');
-    measure.setAttribute('aria-label', `Measure ${Number(measure.dataset.measure) + 1}`);
-    measure.addEventListener('keydown', (event) => {
-      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-        event.preventDefault();
-        showScoreContextMenuForTarget(measure);
-      }
-    });
-    measure.addEventListener('click', (event) => addAtMeasure(measure, event));
-  });
-  $('score')
-    .querySelectorAll(':scope > svg')
-    .forEach((page) =>
-      page.addEventListener('click', (event) => {
-        if (toolMode === 'select' || event.target.closest?.('[data-acorde-kind="note"], [data-acorde-kind="rest"], .acorde-measure-hit-area')) return;
-        const measure = measureHitAreas.find((candidate) => {
-          const bounds = candidate.getBoundingClientRect();
-          return event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
-        });
-        if (measure) void addAtMeasure(measure, event);
-      }),
-    );
-  $('score')
-    .querySelectorAll('[data-acorde-kind="measure-text"]')
-    .forEach((text) => {
-      text.setAttribute('tabindex', '0');
-      text.setAttribute('role', 'button');
-      text.addEventListener('keydown', (event) => {
-        if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-          event.preventDefault();
-          showScoreContextMenuForTarget(text);
-        }
-      });
-    });
-  const scoreElement = $('score');
-  if (scoreElement.dataset.contextMenuBound !== 'true')
-    scoreElement.addEventListener('contextmenu', (event) => {
-      const target = event.target.closest?.('[data-acorde-kind="note"], [data-acorde-kind="rest"], [data-acorde-kind="measure-text"], [data-acorde-kind="measure"]');
-      if (!target || !currentScore) return;
-      event.preventDefault();
-      event.stopPropagation();
-      showScoreContextMenuForTarget(target);
-    });
-  scoreElement.dataset.contextMenuBound = 'true';
+  installNoteInteractions();
+  installMeasureInteractions(interactiveSvgs);
+  installMeasureTextInteractions();
+  installScoreContextMenu();
   syncSelectionPlaybackControl();
   window.dispatchEvent(new Event('score-changed'));
 }
+// `svg` is the continuous drawing that came with the engine's answer.
 function commitRenderedScore(svg) {
+  if (wantsPageView()) {
+    // The old score must not stay clickable while the pages are engraved.
+    $('score').replaceChildren();
+    return renderAndUpdateCurrentScore();
+  }
   return renderCoordinator.commit(svg, updateRenderedScore);
 }
 async function renderAndUpdateCurrentScore() {
