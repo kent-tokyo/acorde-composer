@@ -123,6 +123,31 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     assert.equal(await arranged.locator('#practice-hand').inputValue(), 'left');
     await arranged.close();
 
+    // All parts at once, and a part rewritten for a transposing instrument.
+    const ensemble = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Flute</part-name></score-part><score-part id="P2"><part-name>Clarinet</part-name></score-part></part-list>${['P1', 'P2'].map((id) => `<part id="${id}"><measure number="1"><attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes><note><pitch><step>C</step><octave>5</octave></pitch><duration>4</duration><type>whole</type></note></measure></part>`).join('')}</score-partwise>`;
+    const band = await context.newPage();
+    band.on('pageerror', (error) => errors.push(error.message));
+    await band.goto(`${base}/index.html`);
+    await band.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
+    const [bandChooser] = await Promise.all([band.waitForEvent('filechooser'), band.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click()]);
+    await bandChooser.setFiles({ name: 'band.musicxml', mimeType: 'application/xml', buffer: Buffer.from(ensemble) });
+    await band.waitForSelector('#score svg [data-acorde-kind="note"]', { timeout: 30_000 });
+    await band.evaluate(() => openScoreSettings());
+    await band.locator('#instrument-key').selectOption('-2');
+    await band.locator('#instrument-apply').click();
+    await band.waitForFunction(() => currentScore.parts[0].staves[0].transpose_semitones === -2);
+    await band.evaluate(() => openExportDialog('musicxml'));
+    await band.locator('#export-target-list input[value="all-parts"]').check();
+    const [archive] = await Promise.all([band.waitForEvent('download'), band.locator('#export-confirm').click()]);
+    assert.equal(archive.suggestedFilename(), 'band - parts.zip');
+    const zipped = fs.readFileSync(await archive.path()).toString();
+    assert.match(zipped, /band - Flute\.musicxml/);
+    assert.match(zipped, /band - Clarinet\.musicxml/);
+    // Only the rewritten part reads in D and carries the transposition.
+    assert.equal(zipped.match(/<chromatic>-2<\/chromatic>/g).length, 1);
+    assert.match(zipped, /<fifths>2<\/fifths>/);
+    await band.close();
+
     // A draft survives a tab that is closed without saving (no beforeunload).
     await page.locator('#score svg [data-acorde-kind="note"]').first().click();
     await page.keyboard.press('ArrowUp');

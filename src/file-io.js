@@ -24,10 +24,14 @@
   // "Main score" is index null; parts are zero-based part indexes.
   function exportTargets(score) {
     const parts = Array.isArray(score?.parts) ? score.parts : [];
-    return [{ value: 'score', label: 'Main score', partIndex: null }, ...parts.map((part, index) => ({ value: `part:${index}`, label: String(part?.name || `Part ${index + 1}`), partIndex: index }))];
+    const targets = [{ value: 'score', label: 'Main score', partIndex: null }];
+    if (parts.length > 1) targets.push({ value: 'all-parts', label: 'All parts (ZIP)', partIndex: null });
+    return [...targets, ...parts.map((part, index) => ({ value: `part:${index}`, label: String(part?.name || `Part ${index + 1}`), partIndex: index }))];
   }
 
+  // A part index, 'all-parts', or null for the whole score.
   function parseExportTarget(value) {
+    if (value === 'all-parts') return value;
     const match = /^part:(\d+)$/.exec(String(value || ''));
     return match ? Number(match[1]) : null;
   }
@@ -116,6 +120,7 @@
       Export: 'エクスポート',
       'What to export': 'エクスポート対象',
       'Main score': 'フルスコア',
+      'All parts (ZIP)': '全パート（ZIP）',
       'Export as': '形式',
       'Page settings': 'ページ設定',
       'Export…': 'エクスポート…',
@@ -147,6 +152,7 @@
       Export: '导出',
       'What to export': '导出内容',
       'Main score': '总谱',
+      'All parts (ZIP)': '全部分谱（ZIP）',
       'Export as': '导出格式',
       'Page settings': '页面设置',
       'Export…': '导出…',

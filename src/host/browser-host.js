@@ -33,6 +33,7 @@ const PDF_FILTERS = [{ name: 'PDF', extensions: ['pdf'], mime: 'application/pdf'
 const PDF_FONTS = ['NotoSans-Regular.ttf', 'NotoSansJP-Regular.ttf'];
 const SCORE_FILTERS = [{ name: 'Music score', extensions: ['musicxml', 'xml', 'mxl', 'mid', 'midi', 'abc'] }];
 const MUSICXML_FILTERS = [{ name: 'MusicXML score', extensions: ['musicxml', 'xml'], mime: 'application/vnd.recordare.musicxml+xml' }];
+const ZIP_FILTERS = [{ name: 'ZIP', extensions: ['zip'], mime: 'application/zip' }];
 const MIDI_FILTERS = [{ name: 'MIDI', extensions: ['mid'], mime: 'audio/midi' }];
 const SOUNDFONT_FILTERS = [{ name: 'SoundFont', extensions: ['sf2', 'sf3'] }];
 const OMR_FILTERS = [{ name: 'OMR input', extensions: ['png', 'jpg', 'jpeg', 'pdf'] }];
@@ -324,12 +325,14 @@ function installBrowserHost() {
       documentModified = null;
     },
     extractPart: (score, partIndex) => call({ op: 'extract_part', score, part_index: partIndex }),
+    setInstrument: (score, partIndex, semitones) => call({ op: 'set_instrument', score, part_index: partIndex, semitones }),
     serializeCurrent: () => call({ op: 'serialize_current' }),
     serializeMidi: (score) => call({ op: 'serialize_midi', score }),
     serializeMusicxmlReport: (score) => call({ op: 'serialize_musicxml_report', score }),
     serializeAbcReport: (score) => call({ op: 'serialize_abc_report', score }),
     serializeMidiReport: (score) => call({ op: 'serialize_midi_report', score }),
     saveMidi: async ({ suggestedName, data }) => (await saveFile({ suggestedName: suggestedName || 'score.mid', data: toBytes(data), mime: 'audio/midi', filters: MIDI_FILTERS }))?.name ?? null,
+    saveArchive: async ({ suggestedName, data }) => (await saveFile({ suggestedName: suggestedName || 'parts.zip', data: toBytes(data), mime: 'application/zip', filters: ZIP_FILTERS }))?.name ?? null,
     chooseSoundfont: async () => {
       const picked = await pickFile(SOUNDFONT_FILTERS);
       return picked ? rememberPicked(picked.file) : null;

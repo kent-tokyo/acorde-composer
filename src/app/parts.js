@@ -93,6 +93,9 @@ function openScoreSettings() {
   $('midi-program-input').value = Number(part.midi_program ?? 0) + 1;
   $('clef-select').value = staff.clef || 'Treble';
   $('transpose-input').value = Number(staff.transpose_semitones || 0);
+  const instrument = $('instrument-key');
+  instrument.value = String(Number(staff.transpose_semitones || 0));
+  if (!instrument.value) instrument.value = '0';
   $('reduced-motion').checked = Boolean(accessibilityState.reducedMotion);
   $('high-contrast').checked = Boolean(accessibilityState.highContrast);
   $('score-settings').showModal();
@@ -362,4 +365,18 @@ async function applyScoreSettingsFromButton(event) {
   } catch (error) {
     uiAlert(`スコア設定を変更できませんでした: ${userFacingError(error)}`);
   }
+}
+// Rewrites the active part for another instrument as one step that Undo takes back.
+async function applyInstrument() {
+  if (!currentScore) return;
+  try {
+    const score = await window.acorde.setInstrument(currentScore, activePartIndex, Number($('instrument-key').value));
+    $('score-settings').close();
+    await replaceScore(score);
+  } catch (error) {
+    uiAlert(`移調楽器への書き換えに失敗しました: ${userFacingError(error)}`);
+  }
+}
+function installInstrumentApply() {
+  $('instrument-apply').addEventListener('click', applyInstrument);
 }

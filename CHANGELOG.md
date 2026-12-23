@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.0.0 — 2026-12-23
+
+- Export every part at once: "All parts (ZIP)" in the export dialog writes one MusicXML or MIDI file per part.
+- Transposing instruments: rewrite a part for a B flat, A, F, E flat or octave instrument from the score settings. Notes, chord symbols and the key signature change, the sound does not, and Undo takes it back.
+
 ## 1.12.0 — 2026-12-23
 
 - Practice settings: starting speed, step, repeats per speed, right or left hand only, and a count-in. They are kept in the browser.
