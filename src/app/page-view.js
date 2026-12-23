@@ -60,16 +60,19 @@ function installPageHitAreas() {
         const ys = lines.map((line) => Number(line.getAttribute('y1')));
         return { x1: Number(lines[0]?.getAttribute('x1')), x2: Number(lines[0]?.getAttribute('x2')), top: Math.min(...ys), bottom: Math.max(...ys), measures: [] };
       });
-      const markers = [...page.querySelectorAll('[data-acorde-kind="measure"]')];
-      // Read every box before inserting: a read after a write forces a layout.
-      const boxes = markers.map((marker) => marker.getBBox());
-      markers.forEach((marker, index) => {
+      // Measures come system by system, as the staves do. An empty bar draws
+      // nothing, so its place is counted, not measured: each time a staff's
+      // bars start again further left, that staff is on the next system.
+      const markers = [...page.querySelectorAll('g[data-acorde-kind="measure"]')];
+      const lanes = [...new Set(markers.map((marker) => `${marker.dataset.part}:${marker.dataset.staff}`))];
+      const reached = new Map();
+      markers.forEach((marker) => {
+        const lane = `${marker.dataset.part}:${marker.dataset.staff}`;
         const left = Number(marker.dataset.printMeasureLeft);
-        const middle = boxes[index].y + boxes[index].height / 2;
-        const candidates = staves.filter((staff) => left >= staff.x1 - 1 && left < staff.x2);
-        const distance = (staff) => Math.abs((staff.top + staff.bottom) / 2 - middle);
-        const staff = candidates.sort((a, b) => distance(a) - distance(b))[0];
-        staff?.measures.push({ marker, left });
+        const last = reached.get(lane) || { system: 0, left: -Infinity };
+        const system = left <= last.left ? last.system + 1 : last.system;
+        reached.set(lane, { system, left });
+        staves[system * lanes.length + lanes.indexOf(lane)]?.measures.push({ marker, left });
       });
       staves.forEach((staff) => {
         staff.measures.sort((a, b) => a.left - b.left);
