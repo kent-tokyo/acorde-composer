@@ -99,6 +99,28 @@
         Object.freeze({ label: 'Multi-measure rest', target: 'multi-rest-button' }),
       ]),
     }),
+    Object.freeze({
+      id: 'accordion',
+      label: 'Accordion',
+      items: Object.freeze([
+        Object.freeze({ label: 'Open bellows', command: 'accordion:bellows-open' }),
+        Object.freeze({ label: 'Close bellows', command: 'accordion:bellows-close' }),
+        Object.freeze({ label: 'Change bellows', command: 'accordion:bellows-change' }),
+        Object.freeze({ label: 'Clarinet', command: 'accordion:register-clarinet' }),
+        Object.freeze({ label: 'Piccolo', command: 'accordion:register-piccolo' }),
+        Object.freeze({ label: 'Bassoon', command: 'accordion:register-bassoon' }),
+        Object.freeze({ label: 'Oboe', command: 'accordion:register-oboe' }),
+        Object.freeze({ label: 'Violin', command: 'accordion:register-violin' }),
+        Object.freeze({ label: 'Musette', command: 'accordion:register-musette' }),
+        Object.freeze({ label: 'Bandoneon', command: 'accordion:register-bandoneon' }),
+        Object.freeze({ label: 'Organ', command: 'accordion:register-organ' }),
+        Object.freeze({ label: 'Accordion register', command: 'accordion:register-accordion' }),
+        Object.freeze({ label: 'Master', command: 'accordion:register-master' }),
+        Object.freeze({ label: 'Remove register', command: 'accordion:register-none' }),
+        Object.freeze({ label: 'Left hand buttons', command: 'accordion:buttons' }),
+        Object.freeze({ label: 'Left hand fingering', command: 'accordion:fingering' }),
+      ]),
+    }),
   ]);
 
   const DURATION_SHORTCUTS = Object.freeze({
@@ -113,6 +135,23 @@
 
   const PALETTE_TRANSLATIONS = Object.freeze({
     ja: Object.freeze({
+      'Accordion': 'アコーディオン',
+      'Open bellows': 'ベローズを開く',
+      'Close bellows': 'ベローズを閉じる',
+      'Change bellows': 'ベローズ切り返し',
+      'Clarinet': 'クラリネット',
+      'Piccolo': 'ピッコロ',
+      'Bassoon': 'バスーン',
+      'Oboe': 'オーボエ',
+      'Violin': 'バイオリン',
+      'Musette': 'ミュゼット',
+      'Bandoneon': 'バンドネオン',
+      'Organ': 'オルガン',
+      'Accordion register': 'アコーディオン',
+      'Master': 'マスター',
+      'Remove register': 'レジスターを消す',
+      'Left hand buttons': '左手ボタン配列',
+      'Left hand fingering': '左手の指番号',
       'Clefs': '音部記号',
       'Treble clef': 'ト音記号',
       'Bass clef': 'ヘ音記号',
