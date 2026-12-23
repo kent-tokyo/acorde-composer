@@ -9,21 +9,22 @@ function readReport(inputPath) {
 function comparePerformanceResults(baselinePath, candidatePath, maxRegressionPercent = 20) {
   const baseline = readReport(baselinePath);
   const candidate = readReport(candidatePath);
-  const errors = [
-    ...validatePerformanceResults(baselinePath).errors.map((error) => `baseline: ${error}`),
-    ...validatePerformanceResults(candidatePath).errors.map((error) => `candidate: ${error}`),
-  ];
+  const errors = [...validatePerformanceResults(baselinePath).errors.map((error) => `baseline: ${error}`), ...validatePerformanceResults(candidatePath).errors.map((error) => `candidate: ${error}`)];
   if (!Number.isFinite(maxRegressionPercent) || maxRegressionPercent < 0) errors.push('maxRegressionPercent must be non-negative');
   const candidateById = new Map((candidate.profiles || []).map((profile) => [profile.id, profile]));
   const regressions = [];
   for (const before of baseline.profiles || []) {
     const after = candidateById.get(before.id);
-    if (!after) { errors.push(`candidate profile is missing: ${before.id}`); continue; }
+    if (!after) {
+      errors.push(`candidate profile is missing: ${before.id}`);
+      continue;
+    }
     for (const metric of METRICS) {
       const baselineValue = before[metric].p95;
       const candidateValue = after[metric].p95;
       const regressionPercent = baselineValue === 0 ? (candidateValue === 0 ? 0 : Infinity) : ((candidateValue - baselineValue) / baselineValue) * 100;
-      if (regressionPercent > maxRegressionPercent) regressions.push({ id: before.id, metric, baselineP95: baselineValue, candidateP95: candidateValue, regressionPercent: Number(regressionPercent.toFixed(3)) });
+      if (regressionPercent > maxRegressionPercent)
+        regressions.push({ id: before.id, metric, baselineP95: baselineValue, candidateP95: candidateValue, regressionPercent: Number(regressionPercent.toFixed(3)) });
     }
   }
   return { valid: errors.length === 0 && regressions.length === 0, maxRegressionPercent, errors, regressions };

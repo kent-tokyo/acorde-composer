@@ -9,8 +9,17 @@ async function practicePass(range, pass) {
     $('practice-button').classList.add('active');
     $('practice-button').textContent = `練習 ${window.AcordePractice.percent(pass, options)}%`;
     if (practiceRun) practiceRun.pass = pass;
-    onPlaybackEnd = () => { if (practiceRun) { practiceRun.passes += 1; practiceRun.reached = window.AcordePractice.percent(pass, options); } practicePass(range, pass + 1); };
-  } catch (error) { stopPlayback(); uiAlert(`練習を開始できませんでした: ${userFacingError(error)}`); }
+    onPlaybackEnd = () => {
+      if (practiceRun) {
+        practiceRun.passes += 1;
+        practiceRun.reached = window.AcordePractice.percent(pass, options);
+      }
+      practicePass(range, pass + 1);
+    };
+  } catch (error) {
+    stopPlayback();
+    uiAlert(`練習を開始できませんでした: ${userFacingError(error)}`);
+  }
 }
 function recordPractice() {
   const run = practiceRun;

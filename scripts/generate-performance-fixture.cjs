@@ -10,14 +10,11 @@ if (!Number.isInteger(measureCount) || measureCount < 1 || measureCount > 10000)
   throw new Error('measure count must be an integer from 1 to 10000');
 }
 
-const note = (step, type = 'quarter', duration = 480) =>
-  `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>${duration}</duration><voice>1</voice><type>${type}</type></note>`;
+const note = (step, type = 'quarter', duration = 480) => `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>${duration}</duration><voice>1</voice><type>${type}</type></note>`;
 const rest = '<note><rest/><duration>1440</duration><voice>1</voice><type>half</type></note>';
 const measures = [];
 for (let number = 1; number <= measureCount; number += 1) {
-  const attributes = number === 1
-    ? '<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>'
-    : '';
+  const attributes = number === 1 ? '<attributes><divisions>480</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>' : '';
   measures.push(`<measure number="${number}">${attributes}${note(number % 2 === 0 ? 'G' : 'C')}${rest}</measure>`);
 }
 

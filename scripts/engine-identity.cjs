@@ -4,14 +4,25 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const ENGINE_IDENTITY_SCHEMA_VERSION = 1;
-function sha256File(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
+function sha256File(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
 function enginePaths(root = path.resolve(__dirname, '..')) {
   const binary = path.join(root, 'build', 'engine', `acorde-composer-engine${process.platform === 'win32' ? '.exe' : ''}`);
   return { binary, manifest: `${binary}.identity.json` };
 }
-function isClean(root) { return execFileSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf8' }).trim().length === 0; }
+function isClean(root) {
+  return execFileSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf8' }).trim().length === 0;
+}
 function createEngineIdentity({ root = path.resolve(__dirname, '..'), binary = enginePaths(root).binary, commit = null, clean = null } = {}) {
-  return { schemaVersion: ENGINE_IDENTITY_SCHEMA_VERSION, product: 'Acorde Composer', commit: commit || execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), clean: clean ?? isClean(root), binary: path.relative(root, binary).split(path.sep).join('/'), sha256: sha256File(binary) };
+  return {
+    schemaVersion: ENGINE_IDENTITY_SCHEMA_VERSION,
+    product: 'Acorde Composer',
+    commit: commit || execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    clean: clean ?? isClean(root),
+    binary: path.relative(root, binary).split(path.sep).join('/'),
+    sha256: sha256File(binary),
+  };
 }
 function verifyEngineIdentity({ root = path.resolve(__dirname, '..'), binary = enginePaths(root).binary, manifest = enginePaths(root).manifest, commit = null, currentClean = null } = {}) {
   const diagnostics = [];

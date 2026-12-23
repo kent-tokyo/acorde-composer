@@ -19,8 +19,8 @@ function wav(events) {
     const frequency = 440 * 2 ** ((event.pitch_midi - 69) / 12);
     const level = Math.min(0.14, Math.max(0.02, (event.velocity || 80) / 900));
     for (let offset = 0; offset < length && start + offset < samples.length; offset++) {
-      const phase = 2 * Math.PI * frequency * offset / rate;
-      const triangle = 2 / Math.PI * Math.asin(Math.sin(phase));
+      const phase = (2 * Math.PI * frequency * offset) / rate;
+      const triangle = (2 / Math.PI) * Math.asin(Math.sin(phase));
       const envelope = Math.min(1, offset / (rate * 0.015)) * Math.min(1, (length - offset) / (rate * 0.055));
       samples[start + offset] += triangle * level * envelope;
     }
@@ -29,10 +29,18 @@ function wav(events) {
   for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
   const scale = peak > 0.88 ? 0.88 / peak : 1;
   const buffer = Buffer.alloc(44 + samples.length * 2);
-  buffer.write('RIFF', 0); buffer.writeUInt32LE(buffer.length - 8, 4); buffer.write('WAVEfmt ', 8);
-  buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20); buffer.writeUInt16LE(1, 22);
-  buffer.writeUInt32LE(rate, 24); buffer.writeUInt32LE(rate * 2, 28); buffer.writeUInt16LE(2, 32); buffer.writeUInt16LE(16, 34);
-  buffer.write('data', 36); buffer.writeUInt32LE(samples.length * 2, 40);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(buffer.length - 8, 4);
+  buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(rate, 24);
+  buffer.writeUInt32LE(rate * 2, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(samples.length * 2, 40);
   for (let i = 0; i < samples.length; i++) buffer.writeInt16LE(Math.round(Math.max(-1, Math.min(1, samples[i] * scale)) * 32767), 44 + i * 2);
   return buffer;
 }
@@ -41,9 +49,15 @@ const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const server = http.createServer((request, response) => {
   const relative = decodeURIComponent(new URL(request.url, 'http://localhost').pathname).replace(/^\/+/, '');
   let file = path.resolve(site, relative);
-  if (!file.startsWith(site + path.sep)) { response.writeHead(403).end(); return; }
+  if (!file.startsWith(site + path.sep)) {
+    response.writeHead(403).end();
+    return;
+  }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
-  if (!fs.existsSync(file)) { response.writeHead(404).end(); return; }
+  if (!fs.existsSync(file)) {
+    response.writeHead(404).end();
+    return;
+  }
   response.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream' });
   fs.createReadStream(file).pipe(response);
 });
@@ -59,7 +73,10 @@ async function downloaded(page, frame) {
 
 async function events(frame, button) {
   await frame.locator(button).click();
-  await frame.locator('#status').getByText(/^Playing /).waitFor();
+  await frame
+    .locator('#status')
+    .getByText(/^Playing /)
+    .waitFor();
   const result = await frame.locator('body').evaluate(() => window.exportEvents || []);
   await frame.locator('#stop-button').click();
   if (!result.length) throw new Error(`No playback events from ${button}`);
@@ -107,4 +124,8 @@ async function main() {
   }
 }
 
-main().catch((error) => { console.error(error); process.exitCode = 1; server.close(); });
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+  server.close();
+});

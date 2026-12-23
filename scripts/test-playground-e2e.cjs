@@ -97,7 +97,10 @@ async function main() {
     let lastArrangedXml = '';
     for (const sample of ['four-four', 'waltz', 'swing']) {
       await playground.locator('#sample-select').selectOption(sample);
-      assert.equal(await playground.locator('#preset-options button[aria-pressed="true"]').getAttribute('data-preset'), sample === 'swing' ? 'swing-pulse' : sample === 'waltz' ? 'waltz-bass' : 'bass-pulse');
+      assert.equal(
+        await playground.locator('#preset-options button[aria-pressed="true"]').getAttribute('data-preset'),
+        sample === 'swing' ? 'swing-pulse' : sample === 'waltz' ? 'waltz-bass' : 'bass-pulse',
+      );
       await playground.locator('#arrange-button').click();
       await waitForText(playground.locator('#arrangement-summary'), /^Arrangement ready: \d+ notes or chords added\./, `${sample} arrangement failed`);
       assert.equal(await playground.locator('#play-arranged-button').isEnabled(), true);
@@ -110,12 +113,17 @@ async function main() {
       assert.match(arrangedXml, /<score-partwise/);
       if (sample === 'four-four') {
         const code = await playground.locator('#developer-code').textContent();
-        const replayXml = await playground.locator('body').evaluate(async (_body, { code, originalXml }) => {
-          const acorde = await import('./acorde-wasm/acorde_wasm.js');
-          const body = code.replace(/^import init, \* as acorde from '[^']+';\nawait init\(\);\n/, '').replace("const xml = await (await fetch('./original.musicxml')).text();", 'const xml = originalXml;');
-          const run = new (Object.getPrototypeOf(async function () {}).constructor)('acorde', 'originalXml', `${body}\nreturn arrangedMusicXML;`);
-          return run(acorde, originalXml);
-        }, { code, originalXml });
+        const replayXml = await playground.locator('body').evaluate(
+          async (_body, { code, originalXml }) => {
+            const acorde = await import('./acorde-wasm/acorde_wasm.js');
+            const body = code
+              .replace(/^import init, \* as acorde from '[^']+';\nawait init\(\);\n/, '')
+              .replace("const xml = await (await fetch('./original.musicxml')).text();", 'const xml = originalXml;');
+            const run = new (Object.getPrototypeOf(async function () {}).constructor)('acorde', 'originalXml', `${body}\nreturn arrangedMusicXML;`);
+            return run(acorde, originalXml);
+          },
+          { code, originalXml },
+        );
         const notes = (xml) => [...xml.matchAll(/<note>[\s\S]*?<\/note>/g)].map(([note]) => note.replace(/<notations>[\s\S]*?<\/notations>/g, '').match(/<pitch>[\s\S]*?<\/pitch>/)?.[0] || 'rest');
         assert.deepEqual(notes(replayXml), notes(arrangedXml), 'Displayed code did not reproduce the arranged notes');
         await playground.locator('#play-source-button').click();
@@ -124,15 +132,19 @@ async function main() {
         assert.ok(beforeSwitch > 0, 'Original playback did not advance');
         await playground.locator('#play-arranged-button').click();
         await waitForText(playground.locator('#status'), /^Playing Play arrangement\./, 'Arrangement playback did not start after switching');
-        await playground.locator('#playback-progress').evaluate((element, before) => new Promise((resolve, reject) => {
-          const deadline = performance.now() + 2000;
-          const check = () => {
-            if (Number(element.value) >= before - 1) resolve();
-            else if (performance.now() >= deadline) reject(new Error(`Playback progress restarted at ${element.value}`));
-            else requestAnimationFrame(check);
-          };
-          check();
-        }), beforeSwitch);
+        await playground.locator('#playback-progress').evaluate(
+          (element, before) =>
+            new Promise((resolve, reject) => {
+              const deadline = performance.now() + 2000;
+              const check = () => {
+                if (Number(element.value) >= before - 1) resolve();
+                else if (performance.now() >= deadline) reject(new Error(`Playback progress restarted at ${element.value}`));
+                else requestAnimationFrame(check);
+              };
+              check();
+            }),
+          beforeSwitch,
+        );
         const afterSwitch = Number(await playground.locator('#playback-progress').evaluate((element) => element.value));
         assert.ok(afterSwitch >= beforeSwitch - 1, `Playback switch restarted at the beginning: ${beforeSwitch} -> ${afterSwitch}`);
         await playground.locator('#melody-volume').fill('35');
@@ -170,12 +182,17 @@ async function main() {
     const sectionDownload = page.waitForEvent('download');
     await playground.locator('#download-button').click();
     const sectionXml = await readStream(await (await sectionDownload).createReadStream());
-    const sectionReplay = await playground.locator('body').evaluate(async (_body, { code, exactSourceJson }) => {
-      const acorde = await import('./acorde-wasm/acorde_wasm.js');
-      const body = code.replace(/^import init, \* as acorde from '[^']+';\nawait init\(\);\n/, '').replace("const sourceScoreJson = await (await fetch('./original.acorde.json')).text();", 'const sourceScoreJson = exactSourceJson;');
-      const run = new (Object.getPrototypeOf(async function () {}).constructor)('acorde', 'exactSourceJson', `${body}\nreturn arrangedMusicXML;`);
-      return run(acorde, exactSourceJson);
-    }, { code: sectionCode, exactSourceJson });
+    const sectionReplay = await playground.locator('body').evaluate(
+      async (_body, { code, exactSourceJson }) => {
+        const acorde = await import('./acorde-wasm/acorde_wasm.js');
+        const body = code
+          .replace(/^import init, \* as acorde from '[^']+';\nawait init\(\);\n/, '')
+          .replace("const sourceScoreJson = await (await fetch('./original.acorde.json')).text();", 'const sourceScoreJson = exactSourceJson;');
+        const run = new (Object.getPrototypeOf(async function () {}).constructor)('acorde', 'exactSourceJson', `${body}\nreturn arrangedMusicXML;`);
+        return run(acorde, exactSourceJson);
+      },
+      { code: sectionCode, exactSourceJson },
+    );
     const pitches = (xml) => [...xml.matchAll(/<note>[\s\S]*?<\/note>/g)].map(([note]) => note.match(/<pitch>[\s\S]*?<\/pitch>/)?.[0] || 'rest');
     assert.deepEqual(pitches(sectionReplay), pitches(sectionXml), 'Section code did not reproduce the arranged notes');
     await playground.locator('#section-lock-first').check();
@@ -188,7 +205,7 @@ async function main() {
     await playground.locator('#voice-select').selectOption('sixth-below');
     await playground.locator('#arrange-button').click();
     await waitForText(playground.locator('#arrangement-summary'), /^Arrangement ready: \d+ notes or chords added\./, 'Sixth-below layer failed');
-    assert.ok(await playground.locator('#saved-candidates button').count() >= 2);
+    assert.ok((await playground.locator('#saved-candidates button').count()) >= 2);
     await playground.locator('body').evaluate(() => {
       const original = window.AcordeAudioBackend.prototype.schedule;
       window.AcordeAudioBackend.prototype.schedule = function (events, ...args) {
@@ -199,7 +216,11 @@ async function main() {
     await playground.locator('#play-accompaniment-button').click();
     const accompanimentStaffs = await playground.locator('body').evaluate(() => [...new Set(window.accompanimentTestEvents.map((event) => event.address?.split(':')[1]))]);
     assert.deepEqual(accompanimentStaffs, ['1', '2'], 'Accompaniment playback must include both accompaniment staves and exclude melodic voices');
-    assert.equal(await playground.locator('body').evaluate(() => window.accompanimentTestEvents.every((event) => event.decoded_sample?.pcm?.length > 0)), true, 'The reed loop was not used for accompaniment playback');
+    assert.equal(
+      await playground.locator('body').evaluate(() => window.accompanimentTestEvents.every((event) => event.decoded_sample?.pcm?.length > 0)),
+      true,
+      'The reed loop was not used for accompaniment playback',
+    );
     await playground.locator('#stop-button').click();
     await playground.locator('#score-file').setInputFiles({ name: 'arrangement.musicxml', mimeType: 'application/vnd.recordare.musicxml+xml', buffer: Buffer.from(lastArrangedXml) });
     await waitForText(playground.locator('#status'), /arrangement\.musicxml loaded\./, 'MusicXML import failed');
@@ -265,7 +286,16 @@ async function main() {
         viewportHeight: window.innerHeight,
         transportHeight: Math.round(body.querySelector('.playback-toolbar').getBoundingClientRect().height),
         bottomPadding: Number.parseFloat(getComputedStyle(body).paddingBottom),
-        offenders: [...body.querySelectorAll('*')].map((element) => ({ tag: element.tagName.toLowerCase(), id: element.id, className: typeof element.className === 'string' ? element.className : '', right: Math.round(element.getBoundingClientRect().right), scrollWidth: element.scrollWidth })).filter((item) => item.right > window.innerWidth + 1).slice(0, 12),
+        offenders: [...body.querySelectorAll('*')]
+          .map((element) => ({
+            tag: element.tagName.toLowerCase(),
+            id: element.id,
+            className: typeof element.className === 'string' ? element.className : '',
+            right: Math.round(element.getBoundingClientRect().right),
+            scrollWidth: element.scrollWidth,
+          }))
+          .filter((item) => item.right > window.innerWidth + 1)
+          .slice(0, 12),
       }));
       assert.ok(mobileLayout.overflow <= 1, `Playground mobile overflow at ${width}px: ${JSON.stringify(mobileLayout)}`);
       assert.equal(mobileLayout.transportPosition, 'fixed', `Mobile transport was not fixed at ${width}px`);
@@ -281,7 +311,7 @@ async function main() {
     console.log('Playground E2E passed: WASM arrangement, A/B playback, added voices, MusicXML round trip, editing, URL settings, and mobile layout.');
   } finally {
     await browser?.close();
-    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
   }
 }
 

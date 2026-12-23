@@ -24,12 +24,13 @@
   const withoutSession = (drafts, session) => drafts.filter((item) => item.session !== session);
 
   function indexedDbBackend(indexedDB) {
-    const open = () => new Promise((resolve, reject) => {
-      const request = indexedDB.open('acorde-composer-drafts', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('drafts');
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
+    const open = () =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('acorde-composer-drafts', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('drafts');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
     // Read and write inside one transaction so tabs cannot overwrite each other.
     const transact = async (mode, change) => {
       const db = await open();
@@ -41,7 +42,10 @@
           let value = [];
           request.onsuccess = () => {
             value = Array.isArray(request.result) ? request.result : [];
-            if (change) { value = change(value); store.put(value, 'items'); }
+            if (change) {
+              value = change(value);
+              store.put(value, 'items');
+            }
           };
           transaction.oncomplete = () => resolve(value);
           transaction.onerror = transaction.onabort = () => reject(transaction.error);
@@ -54,15 +58,33 @@
   }
 
   function storageBackend(storage, key = 'acorde-composer.drafts.v2') {
-    const read = () => { try { const value = JSON.parse(storage.getItem(key) || '[]'); return Array.isArray(value) ? value : []; } catch { return []; } };
-    return { read: async () => read(), update: async (change) => { const next = change(read()); storage.setItem(key, JSON.stringify(next)); return next; } };
+    const read = () => {
+      try {
+        const value = JSON.parse(storage.getItem(key) || '[]');
+        return Array.isArray(value) ? value : [];
+      } catch {
+        return [];
+      }
+    };
+    return {
+      read: async () => read(),
+      update: async (change) => {
+        const next = change(read());
+        storage.setItem(key, JSON.stringify(next));
+        return next;
+      },
+    };
   }
 
   function createDraftStore({ indexedDB, storage, session }) {
     const backend = indexedDB ? indexedDbBackend(indexedDB) : storageBackend(storage);
     // Writes are queued so a clear cannot be overtaken by an earlier save.
     let queue = Promise.resolve();
-    const update = (change) => { const result = queue.then(() => backend.update(change)); queue = result.catch(() => {}); return result; };
+    const update = (change) => {
+      const result = queue.then(() => backend.update(change));
+      queue = result.catch(() => {});
+      return result;
+    };
     return {
       list: async () => (await queue, await backend.read()).slice().reverse(),
       save: ({ name, score, savedAt = new Date().toISOString() }) => update((drafts) => addDraft(drafts, { session, name, score, savedAt })),

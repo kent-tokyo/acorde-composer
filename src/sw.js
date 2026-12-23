@@ -16,23 +16,28 @@ self.addEventListener('message', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((key) => key.startsWith('acorde-composer-') && key !== CACHE).map((key) => caches.delete(key))))
-    .then(() => self.clients.claim()));
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((key) => key.startsWith('acorde-composer-') && key !== CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
+  );
 });
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
-  event.respondWith(caches.open(CACHE).then(async (cache) => {
-    // Page URLs carry settings in the query string (the Playground).
-    const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
-    if (cached) return cached;
-    const response = await fetch(request);
-    // The Playground's engines are fetched on first use (see assemble-site.cjs).
-    if (response.ok && /\/playground\/acorde(-analysis)?-wasm\//.test(new URL(request.url).pathname)) {
-      await cache.put(request, response.clone());
-    }
-    return response;
-  }));
+  event.respondWith(
+    caches.open(CACHE).then(async (cache) => {
+      // Page URLs carry settings in the query string (the Playground).
+      const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+      if (cached) return cached;
+      const response = await fetch(request);
+      // The Playground's engines are fetched on first use (see assemble-site.cjs).
+      if (response.ok && /\/playground\/acorde(-analysis)?-wasm\//.test(new URL(request.url).pathname)) {
+        await cache.put(request, response.clone());
+      }
+      return response;
+    }),
+  );
 });

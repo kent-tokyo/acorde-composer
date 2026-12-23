@@ -18,7 +18,6 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
   if (!fs.existsSync(path.join(srcDir, required))) throw new Error(`Missing ${required}. Run \`npm run build:web -- --with-engine\`.`);
 }
 
-
 (async () => {
   const { server, url: base } = await startStaticServer(srcDir);
   const browser = await chromium.launch();
@@ -26,10 +25,15 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
   try {
     const context = await browser.newContext({ acceptDownloads: true });
     // Exercise the portable path (Firefox/Safari): no File System Access API.
-    await context.addInitScript(() => { delete window.showOpenFilePicker; delete window.showSaveFilePicker; });
+    await context.addInitScript(() => {
+      delete window.showOpenFilePicker;
+      delete window.showSaveFilePicker;
+    });
     const page = await context.newPage();
     page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
     page.on('dialog', (dialog) => dialog.accept());
     await page.goto(`${base}/index.html`);
 
@@ -64,7 +68,13 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     // Export PDF writes a real PDF without the print dialog.
     const [pdfDownload] = await Promise.all([page.waitForEvent('download', { timeout: 60_000 }), page.evaluate(() => document.querySelector('#pdf-save-button').click())]);
     assert.match(pdfDownload.suggestedFilename(), /\.pdf$/);
-    assert.equal(fs.readFileSync(await pdfDownload.path()).subarray(0, 4).toString(), '%PDF');
+    assert.equal(
+      fs
+        .readFileSync(await pdfDownload.path())
+        .subarray(0, 4)
+        .toString(),
+      '%PDF',
+    );
 
     // Arrange: an accompaniment is added under a melody and can be taken back.
     const melody = `<score-partwise version="4.0"><part-list><score-part id="P1"><part-name>Melody</part-name></score-part></part-list><part id="P1">${[1, 2].map((number) => `<measure number="${number}">${number === 1 ? '<attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>' : ''}${'<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>'.repeat(4)}</measure>`).join('')}</part></score-partwise>`;
@@ -145,4 +155,7 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await browser.close();
     server.close();
   }
-})().catch((error) => { console.error(error); process.exitCode = 1; });
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

@@ -36,7 +36,22 @@ const MUSICXML_FILTERS = [{ name: 'MusicXML score', extensions: ['musicxml', 'xm
 const MIDI_FILTERS = [{ name: 'MIDI', extensions: ['mid'], mime: 'audio/midi' }];
 const SOUNDFONT_FILTERS = [{ name: 'SoundFont', extensions: ['sf2', 'sf3'] }];
 const OMR_FILTERS = [{ name: 'OMR input', extensions: ['png', 'jpg', 'jpeg', 'pdf'] }];
-const DEFAULT_MENU_STATE = Object.freeze({ hasScore: false, hasSelection: false, canUndo: false, canRedo: false, palettesVisible: true, propertiesVisible: true, historyVisible: false, mixerVisible: false, playbackControlsVisible: true, noteInputVisible: true, statusBarVisible: true, navigatorVisible: true, sectionSelectionAvailable: false, shortcutOverrides: {} });
+const DEFAULT_MENU_STATE = Object.freeze({
+  hasScore: false,
+  hasSelection: false,
+  canUndo: false,
+  canRedo: false,
+  palettesVisible: true,
+  propertiesVisible: true,
+  historyVisible: false,
+  mixerVisible: false,
+  playbackControlsVisible: true,
+  noteInputVisible: true,
+  statusBarVisible: true,
+  navigatorVisible: true,
+  sectionSelectionAvailable: false,
+  shortcutOverrides: {},
+});
 const VERSION = typeof __ACORDE_COMPOSER_VERSION__ === 'string' ? __ACORDE_COMPOSER_VERSION__ : 'dev';
 
 function installBrowserHost() {
@@ -54,40 +69,72 @@ function installBrowserHost() {
   // renderer treats as an opaque path (SoundFonts, OMR inputs).
   const pickedFiles = new Map();
   let nextPickedFile = 1;
-  const rememberPicked = (file) => { const token = `browser-file:${nextPickedFile++}/${file.name}`; pickedFiles.set(token, file); return token; };
+  const rememberPicked = (file) => {
+    const token = `browser-file:${nextPickedFile++}/${file.name}`;
+    pickedFiles.set(token, file);
+    return token;
+  };
 
   let documentHandle = null;
   // lastModified of the open file as this page last read or wrote it, to notice
   // changes made by another program before overwriting them.
   let documentModified = null;
-  const modifiedAt = async (handle) => { try { return (await handle.getFile()).lastModified; } catch { return null; } };
+  const modifiedAt = async (handle) => {
+    try {
+      return (await handle.getFile()).lastModified;
+    } catch {
+      return null;
+    }
+  };
   let menuLanguage = 'en';
   let menuState = DEFAULT_MENU_STATE;
   const menuListeners = new Set();
-  const sendMenuCommand = (command) => { for (const listener of menuListeners) listener(command); };
+  const sendMenuCommand = (command) => {
+    for (const listener of menuListeners) listener(command);
+  };
   const menuBar = createMenuBar({ isMac });
   let lastPointer = { x: 0, y: 0 };
-  document.addEventListener('pointerdown', (event) => { lastPointer = { x: event.clientX, y: event.clientY }; }, true);
-  document.addEventListener('contextmenu', (event) => { lastPointer = { x: event.clientX, y: event.clientY }; }, true);
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      lastPointer = { x: event.clientX, y: event.clientY };
+    },
+    true,
+  );
+  document.addEventListener(
+    'contextmenu',
+    (event) => {
+      lastPointer = { x: event.clientX, y: event.clientY };
+    },
+    true,
+  );
 
   let loadedFonts = null;
-  const pdfFonts = () => (loadedFonts ||= Promise.all(PDF_FONTS.map(async (name) => {
-    const response = await fetch(new URL(`../../fonts/${name}`, scriptUrl));
-    if (!response.ok) throw new Error(`could not load the PDF font ${name}`);
-    return new Uint8Array(await response.arrayBuffer());
-  })).catch((error) => { loadedFonts = null; throw error; }));
+  const pdfFonts = () =>
+    (loadedFonts ||= Promise.all(
+      PDF_FONTS.map(async (name) => {
+        const response = await fetch(new URL(`../../fonts/${name}`, scriptUrl));
+        if (!response.ok) throw new Error(`could not load the PDF font ${name}`);
+        return new Uint8Array(await response.arrayBuffer());
+      }),
+    ).catch((error) => {
+      loadedFonts = null;
+      throw error;
+    }));
 
   async function renderMenu() {
     const recentFiles = (await readRecentFiles()).map(({ name, openedAt }) => ({ name, path: name, openedAt }));
-    menuBar.render(buildApplicationMenuTemplate({
-      send: sendMenuCommand,
-      platform,
-      language: menuLanguage,
-      recentFiles,
-      menuState,
-      openDocumentation: () => window.open('https://github.com/kent-tokyo/acorde-composer#readme', '_blank', 'noopener'),
-      openMuseScoreReference: () => window.open('https://handbook.musescore.org/navigation/the-user-interface', '_blank', 'noopener'),
-    }));
+    menuBar.render(
+      buildApplicationMenuTemplate({
+        send: sendMenuCommand,
+        platform,
+        language: menuLanguage,
+        recentFiles,
+        menuState,
+        openDocumentation: () => window.open('https://github.com/kent-tokyo/acorde-composer#readme', '_blank', 'noopener'),
+        openMuseScoreReference: () => window.open('https://handbook.musescore.org/navigation/the-user-interface', '_blank', 'noopener'),
+      }),
+    );
   }
 
   async function openScoreFile(file, handle) {
@@ -96,13 +143,14 @@ function installBrowserHost() {
     const binary = extension === '.mid' || extension === '.midi' || extension === '.mxl';
     const bytes = binary ? new Uint8Array(await file.arrayBuffer()) : null;
     const content = binary ? null : await file.text();
-    let report = extension === '.abc'
-      ? await call({ op: 'parse_abc_report', text: content })
-      : extension === '.mxl'
-        ? await call({ op: 'parse_mxl_report' }, bytes)
-        : binary
-          ? await call({ op: 'parse_midi_report' }, bytes)
-          : await call({ op: 'parse_musicxml_report', xml: content });
+    let report =
+      extension === '.abc'
+        ? await call({ op: 'parse_abc_report', text: content })
+        : extension === '.mxl'
+          ? await call({ op: 'parse_mxl_report' }, bytes)
+          : binary
+            ? await call({ op: 'parse_midi_report' }, bytes)
+            : await call({ op: 'parse_musicxml_report', xml: content });
     if (!binary && extension !== '.abc') report = addComposerImportWarnings(report, content);
     const score = report.score;
     await call({ op: 'load_score', score });
@@ -124,7 +172,10 @@ function installBrowserHost() {
     }
     documentHandle = isMusicXml ? handle : null;
     documentModified = documentHandle ? file.lastModified : null;
-    if (handle) { await rememberRecentFile(handle); void renderMenu(); }
+    if (handle) {
+      await rememberRecentFile(handle);
+      void renderMenu();
+    }
     return { filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report, svg, losses };
   }
 
@@ -150,7 +201,11 @@ function installBrowserHost() {
       menuListeners.add(callback);
       return () => menuListeners.delete(callback);
     },
-    setApplicationLanguage: async (language) => { menuLanguage = normalizeMenuLanguage(language); await renderMenu(); return menuLanguage; },
+    setApplicationLanguage: async (language) => {
+      menuLanguage = normalizeMenuLanguage(language);
+      await renderMenu();
+      return menuLanguage;
+    },
     setApplicationMenuState: async (state = {}) => {
       const next = {
         hasScore: state.hasScore === true,
@@ -168,11 +223,18 @@ function installBrowserHost() {
         sectionSelectionAvailable: state.sectionSelectionAvailable === true,
         shortcutOverrides: normalizeShortcutOverrides(state.shortcutOverrides),
       };
-      if (JSON.stringify(next) !== JSON.stringify(menuState)) { menuState = next; await renderMenu(); }
+      if (JSON.stringify(next) !== JSON.stringify(menuState)) {
+        menuState = next;
+        await renderMenu();
+      }
       return next;
     },
     closeWindow: async () => false,
-    clearRecentFiles: async () => { await clearRecentFiles(); await renderMenu(); return true; },
+    clearRecentFiles: async () => {
+      await clearRecentFiles();
+      await renderMenu();
+      return true;
+    },
     showScoreContextMenu: async (state = {}) => {
       const target = document.activeElement?.getBoundingClientRect?.();
       const point = lastPointer.x || lastPointer.y ? lastPointer : { x: target?.left ?? 0, y: target?.bottom ?? 0 };
@@ -210,13 +272,28 @@ function installBrowserHost() {
       }
       const saved = await saveFile({ suggestedName: suggestedName || 'score.musicxml', data: content, mime: MUSICXML_FILTERS[0].mime, filters: MUSICXML_FILTERS, handle });
       if (!saved) return null;
-      if (!copy && saved.handle) { documentHandle = saved.handle; await rememberRecentFile(saved.handle); documentModified = await modifiedAt(saved.handle); void renderMenu(); }
+      if (!copy && saved.handle) {
+        documentHandle = saved.handle;
+        await rememberRecentFile(saved.handle);
+        documentModified = await modifiedAt(saved.handle);
+        void renderMenu();
+      }
       return saved.name;
     },
-    saveScore: async ({ suggestedName, content }) => (await saveFile({ suggestedName: suggestedName || 'score.musicxml', data: content, mime: MUSICXML_FILTERS[0].mime, filters: MUSICXML_FILTERS }))?.name ?? null,
+    saveScore: async ({ suggestedName, content }) =>
+      (await saveFile({ suggestedName: suggestedName || 'score.musicxml', data: content, mime: MUSICXML_FILTERS[0].mime, filters: MUSICXML_FILTERS }))?.name ?? null,
     saveSupportBundle: async ({ suggestedName, diagnostics, releaseQa } = {}) => {
       const content = serializeSupportBundle({ version: VERSION, platform: `browser-${platform}`, diagnostics, releaseQa });
-      return (await saveFile({ suggestedName: suggestedName || 'acorde-support-bundle.json', data: content, mime: 'application/json', filters: [{ name: 'JSON', extensions: ['json'], mime: 'application/json' }] }))?.name ?? null;
+      return (
+        (
+          await saveFile({
+            suggestedName: suggestedName || 'acorde-support-bundle.json',
+            data: content,
+            mime: 'application/json',
+            filters: [{ name: 'JSON', extensions: ['json'], mime: 'application/json' }],
+          })
+        )?.name ?? null
+      );
     },
     savePdf: async ({ score, suggestedName, pageSize = 'A4', landscape = false, margin = 0.4 } = {}) => {
       const [font, fallback] = await pdfFonts();
@@ -228,16 +305,24 @@ function installBrowserHost() {
       return (await saveFile({ suggestedName: suggestedName || 'score.pdf', data: pdf, mime: 'application/pdf', filters: PDF_FILTERS }))?.name ?? null;
     },
     serializeMusicxml: (score) => call({ op: 'serialize_musicxml', score }),
-    renderSvg: (score, width, options = {}) => call({ op: 'render_svg', score, width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive }),
-    renderSvgMetadata: (score, width, options = {}) => call({ op: 'render_svg_metadata', score, width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive }),
-    applyCommand: async (command, label) => { assertCommand(command); return call({ op: 'apply_command', command: normalizeCommandForEngine(command), label }); },
+    renderSvg: (score, width, options = {}) =>
+      call({ op: 'render_svg', score, width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive }),
+    renderSvgMetadata: (score, width, options = {}) =>
+      call({ op: 'render_svg_metadata', score, width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive }),
+    applyCommand: async (command, label) => {
+      assertCommand(command);
+      return call({ op: 'apply_command', command: normalizeCommandForEngine(command), label });
+    },
     undo: () => call({ op: 'undo' }),
     redo: () => call({ op: 'redo' }),
     renderCurrent: (width, options = {}) => call({ op: 'render_current', width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive }),
     loadScore: (score) => call({ op: 'load_score', score }),
     replaceScore: (score) => call({ op: 'replace_score', score }),
     // The score on screen no longer comes from the opened file, so Save must ask where.
-    detachDocument: () => { documentHandle = null; documentModified = null; },
+    detachDocument: () => {
+      documentHandle = null;
+      documentModified = null;
+    },
     extractPart: (score, partIndex) => call({ op: 'extract_part', score, part_index: partIndex }),
     serializeCurrent: () => call({ op: 'serialize_current' }),
     serializeMidi: (score) => call({ op: 'serialize_midi', score }),
@@ -245,7 +330,10 @@ function installBrowserHost() {
     serializeAbcReport: (score) => call({ op: 'serialize_abc_report', score }),
     serializeMidiReport: (score) => call({ op: 'serialize_midi_report', score }),
     saveMidi: async ({ suggestedName, data }) => (await saveFile({ suggestedName: suggestedName || 'score.mid', data: toBytes(data), mime: 'audio/midi', filters: MIDI_FILTERS }))?.name ?? null,
-    chooseSoundfont: async () => { const picked = await pickFile(SOUNDFONT_FILTERS); return picked ? rememberPicked(picked.file) : null; },
+    chooseSoundfont: async () => {
+      const picked = await pickFile(SOUNDFONT_FILTERS);
+      return picked ? rememberPicked(picked.file) : null;
+    },
     chooseOmrInput: async () => {
       const picked = await pickFile(OMR_FILTERS);
       if (!picked) return null;
@@ -257,17 +345,24 @@ function installBrowserHost() {
     playbackEvents: (score, options = {}) => call({ op: 'playback_events', score, bpm: options.bpm, loop_region: options.loopRegion }),
     playbackPosition: (elapsedSecs, bpm) => call({ op: 'playback_position', elapsed_secs: elapsedSecs, bpm }),
     inspectSoundfont: (data, providerVersion, bank = null, program = null) => call({ op: 'inspect_soundfont', provider_version: providerVersion, bank, program }, toBytes(data)),
-    decodeSoundfontSample: ({ format, data, startFrame, endFrame, sampleRate, channels } = {}) => call({ op: 'decode_soundfont_sample', format, start_frame: startFrame, end_frame: endFrame, sample_rate: sampleRate, channels }, toBytes(data)),
-    prepareSoundfontPlayback: ({ data, providerVersion, bank, program, channels, events } = {}) => call({ op: 'prepare_soundfont_playback', provider_version: providerVersion, bank, program, channels, events }, toBytes(data)),
-    inspectSoundfontFile: async (filePath, providerVersion, bank = null, program = null) => call({ op: 'inspect_soundfont', provider_version: providerVersion, bank, program }, await soundfontBytes(filePath)),
-    prepareSoundfontPlaybackFile: async ({ filePath, providerVersion, bank, program, channels, events } = {}) => call({ op: 'prepare_soundfont_playback', provider_version: providerVersion, bank, program, channels, events }, await soundfontBytes(filePath)),
+    decodeSoundfontSample: ({ format, data, startFrame, endFrame, sampleRate, channels } = {}) =>
+      call({ op: 'decode_soundfont_sample', format, start_frame: startFrame, end_frame: endFrame, sample_rate: sampleRate, channels }, toBytes(data)),
+    prepareSoundfontPlayback: ({ data, providerVersion, bank, program, channels, events } = {}) =>
+      call({ op: 'prepare_soundfont_playback', provider_version: providerVersion, bank, program, channels, events }, toBytes(data)),
+    inspectSoundfontFile: async (filePath, providerVersion, bank = null, program = null) =>
+      call({ op: 'inspect_soundfont', provider_version: providerVersion, bank, program }, await soundfontBytes(filePath)),
+    prepareSoundfontPlaybackFile: async ({ filePath, providerVersion, bank, program, channels, events } = {}) =>
+      call({ op: 'prepare_soundfont_playback', provider_version: providerVersion, bank, program, channels, events }, await soundfontBytes(filePath)),
     normalizeDecodedSample: async (sample) => normalizeDecodedSample(sample),
     attachResolvedSample: async ({ events, zones, samplesById, bank, program } = {}) => attachResolvedSample(events, zones, samplesById, { bank, program }),
     attachResolvedSnapshot: async ({ events, snapshot, samplesById, bank, program } = {}) => attachResolvedSnapshot(events, snapshot, samplesById, { bank, program }),
     attachResolvedLayers: async ({ events, zones, samplesById, bank, program } = {}) => attachResolvedLayers(events, zones, samplesById, { bank, program }),
     assessOmrProposal: async (proposal) => assessOmrProposal(proposal),
     normalizeOmrRunResult: async (result) => normalizeOmrRunResult(result),
-    listOmrReviewItems: async (proposal, status = null) => { const queue = createOmrReviewQueue(proposal); return { usable: queue.usable, diagnostics: queue.diagnostics, items: queue.list(status) }; },
+    listOmrReviewItems: async (proposal, status = null) => {
+      const queue = createOmrReviewQueue(proposal);
+      return { usable: queue.usable, diagnostics: queue.diagnostics, items: queue.list(status) };
+    },
     transitionOmrItem: async (item, action, correction = null) => transitionOmrItem(item, action, correction),
     findOmrItemAtPoint: async (proposal, x, y) => findOmrItemAtPoint(proposal, x, y),
     buildAiRequest: async (payload) => buildAiRequest(payload),
@@ -294,8 +389,12 @@ function installBrowserHost() {
       }
     });
   }
-  const mountMenuBar = () => { document.body.prepend(menuBar.element); void renderMenu(); };
-  if (document.body) mountMenuBar(); else document.addEventListener('DOMContentLoaded', mountMenuBar, { once: true });
+  const mountMenuBar = () => {
+    document.body.prepend(menuBar.element);
+    void renderMenu();
+  };
+  if (document.body) mountMenuBar();
+  else document.addEventListener('DOMContentLoaded', mountMenuBar, { once: true });
 }
 
 installBrowserHost();

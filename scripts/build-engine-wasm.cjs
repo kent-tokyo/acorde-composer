@@ -8,9 +8,7 @@ if (!fs.existsSync(path.join(root, 'acorde/crates/core/Cargo.toml'))) {
   throw new Error('An Acorde checkout is required at ./acorde (see engine/Cargo.toml path dependencies).');
 }
 const outDir = path.join(root, 'src/engine/pkg');
-const result = spawnSync('wasm-pack', [
-  'build', path.join(root, 'engine-wasm'), '--target', 'web', '--out-dir', outDir, '--release', '--no-typescript',
-], { cwd: root, stdio: 'inherit' });
+const result = spawnSync('wasm-pack', ['build', path.join(root, 'engine-wasm'), '--target', 'web', '--out-dir', outDir, '--release', '--no-typescript'], { cwd: root, stdio: 'inherit' });
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 fs.rmSync(path.join(outDir, '.gitignore'), { force: true });

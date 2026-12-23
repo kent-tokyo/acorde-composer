@@ -11,15 +11,28 @@ function validatePerformanceBenchmark(inputPath = path.resolve('qa/performance-b
   errors.push(...engineErrors(input, '3.3.1'));
   if (!Array.isArray(input?.profiles) || input.profiles.length === 0) errors.push('profiles must be non-empty');
   for (const profile of Array.isArray(input?.profiles) ? input.profiles : []) {
-    if (!profile || typeof profile !== 'object' || !profile.id) { errors.push('profile id is required'); continue; }
+    if (!profile || typeof profile !== 'object' || !profile.id) {
+      errors.push('profile id is required');
+      continue;
+    }
     if (!Number.isInteger(profile.expectedMeasures) || profile.expectedMeasures < 1) errors.push(`expectedMeasures is invalid: ${profile.id}`);
     if (!Number.isInteger(profile.minIterations) || profile.minIterations < 3) errors.push(`minIterations is invalid: ${profile.id}`);
     if (!Number.isInteger(profile.maxIterations) || profile.maxIterations < profile.minIterations || profile.maxIterations > 1000) errors.push(`maxIterations is invalid: ${profile.id}`);
-    if (!Array.isArray(profile.metrics) || profile.metrics.length !== REQUIRED_METRICS.size || !profile.metrics.every((metric) => REQUIRED_METRICS.has(metric))) errors.push(`metrics must include parse/load/render/serialize: ${profile.id}`);
-    if (typeof profile.fixturePath !== 'string' || path.isAbsolute(profile.fixturePath)) { errors.push(`fixturePath must be relative: ${profile.id}`); continue; }
+    if (!Array.isArray(profile.metrics) || profile.metrics.length !== REQUIRED_METRICS.size || !profile.metrics.every((metric) => REQUIRED_METRICS.has(metric)))
+      errors.push(`metrics must include parse/load/render/serialize: ${profile.id}`);
+    if (typeof profile.fixturePath !== 'string' || path.isAbsolute(profile.fixturePath)) {
+      errors.push(`fixturePath must be relative: ${profile.id}`);
+      continue;
+    }
     const fixturePath = path.resolve(rootDir, profile.fixturePath);
-    if (path.relative(rootDir, fixturePath).startsWith('..')) { errors.push(`fixturePath escapes repository: ${profile.id}`); continue; }
-    if (!fs.existsSync(fixturePath)) { errors.push(`fixture is missing: ${profile.id}`); continue; }
+    if (path.relative(rootDir, fixturePath).startsWith('..')) {
+      errors.push(`fixturePath escapes repository: ${profile.id}`);
+      continue;
+    }
+    if (!fs.existsSync(fixturePath)) {
+      errors.push(`fixture is missing: ${profile.id}`);
+      continue;
+    }
     const fixture = fs.readFileSync(fixturePath, 'utf8');
     if (!/<score-partwise\b/.test(fixture)) errors.push(`fixture is not score-partwise: ${profile.id}`);
     const measures = (fixture.match(/<measure\b/g) || []).length;

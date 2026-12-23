@@ -9,8 +9,8 @@
     if (!Array.isArray(measures)) return [];
     const scoreBreaks = Array.isArray(score?.section_breaks) ? score.section_breaks : null;
     const candidates = scoreBreaks
-      ? scoreBreaks.map((value) => typeof value === 'object' ? value.measure_index ?? value.measure : value)
-      : measures.flatMap((measure, index) => measure && Object.hasOwn(measure, 'section_break') && measure.section_break === true ? [index] : []);
+      ? scoreBreaks.map((value) => (typeof value === 'object' ? (value.measure_index ?? value.measure) : value))
+      : measures.flatMap((measure, index) => (measure && Object.hasOwn(measure, 'section_break') && measure.section_break === true ? [index] : []));
     return [...new Set(candidates.map(Number).filter((value) => Number.isInteger(value) && value >= 0 && value < measures.length))].sort((a, b) => a - b);
   }
 

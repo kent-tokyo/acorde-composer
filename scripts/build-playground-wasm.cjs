@@ -16,10 +16,7 @@ for (const [source, destination, outName] of [
   [path.resolve(root, 'acorde/crates/wasm'), output, null],
   [path.resolve(root, 'browser-analysis-wasm'), path.resolve(root, 'src/playground/acorde-analysis-wasm'), 'acorde_analysis_wasm'],
 ]) {
-  const args = [
-    'build', source, '--target', 'web', '--out-dir', destination, '--release', '--no-typescript',
-    ...(outName ? ['--out-name', outName] : []),
-  ];
+  const args = ['build', source, '--target', 'web', '--out-dir', destination, '--release', '--no-typescript', ...(outName ? ['--out-name', outName] : [])];
   const nativeWasmPack = path.join(os.homedir(), '.cargo/bin/wasm-pack');
   const executable = process.platform === 'darwin' && fs.existsSync(nativeWasmPack) ? nativeWasmPack : 'wasm-pack';
   let result = spawnSync(executable, args, { cwd: root, stdio: 'inherit' });

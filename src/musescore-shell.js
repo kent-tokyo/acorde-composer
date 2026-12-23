@@ -22,7 +22,9 @@
     'extra-voices': Object.freeze(['voice-button-3', 'voice-button-4']),
   });
 
-  function normalizeMode(value) { return MODES.includes(value) ? value : 'score'; }
+  function normalizeMode(value) {
+    return MODES.includes(value) ? value : 'score';
+  }
 
   function navigatorPages(measureCount, selectedMeasure = 0, measuresPerPage = 8) {
     const total = Number.isInteger(measureCount) && measureCount > 0 ? measureCount : 0;
@@ -54,7 +56,10 @@
   }
 
   function normalizeWorkspaceName(value) {
-    const normalized = String(value || '').trim().replace(/\s+/g, ' ').slice(0, 48);
+    const normalized = String(value || '')
+      .trim()
+      .replace(/\s+/g, ' ')
+      .slice(0, 48);
     return normalized && !/[\u0000-\u001f]/.test(normalized) ? normalized : null;
   }
 

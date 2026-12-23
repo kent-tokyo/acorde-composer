@@ -116,12 +116,13 @@ function inspectAcordeDependency({ root = process.cwd() } = {}) {
   } catch {
     result.diagnostics.push('acorde-checkout-missing');
   }
-  result.ready = result.declaredVersion !== null
-    && ACCORDE_CRATES.every((crate) => result.declaredCrates.includes(crate) && Object.hasOwn(result.lockVersions, crate))
-    && Object.values(result.lockVersions).every((version) => version === result.declaredVersion)
-    && result.checkoutVersion === result.declaredVersion
-    && result.exactTag === `v${result.declaredVersion}`
-    && result.clean === true;
+  result.ready =
+    result.declaredVersion !== null &&
+    ACCORDE_CRATES.every((crate) => result.declaredCrates.includes(crate) && Object.hasOwn(result.lockVersions, crate)) &&
+    Object.values(result.lockVersions).every((version) => version === result.declaredVersion) &&
+    result.checkoutVersion === result.declaredVersion &&
+    result.exactTag === `v${result.declaredVersion}` &&
+    result.clean === true;
   return result;
 }
 
@@ -137,7 +138,7 @@ if (require.main === module) {
       fs.mkdirSync(path.dirname(path.resolve(outputPath)), { recursive: true });
       fs.writeFileSync(outputPath, `${JSON.stringify(result, null, 2)}\n`);
     }
-    process.stdout.write(`${JSON.stringify({ ...result, ...(outputPath ? { output: outputPath } : {})})}\n`);
+    process.stdout.write(`${JSON.stringify({ ...result, ...(outputPath ? { output: outputPath } : {}) })}\n`);
     process.exitCode = validation.valid ? result.exitCode : 1;
   } else {
     process.exitCode = result.exitCode || (strictDependency && !inspectAcordeDependency().ready ? 1 : 0);
@@ -161,7 +162,13 @@ function validateCandidateGateReport(report) {
   } else {
     if (dependency.declaredVersion !== null && typeof dependency.declaredVersion !== 'string') diagnostics.push('dependency-declared-version-invalid');
     if (!Array.isArray(dependency.declaredCrates) || dependency.declaredCrates.some((crate) => typeof crate !== 'string')) diagnostics.push('dependency-declared-crates-invalid');
-    if (!dependency.lockVersions || typeof dependency.lockVersions !== 'object' || Array.isArray(dependency.lockVersions) || Object.values(dependency.lockVersions).some((version) => typeof version !== 'string')) diagnostics.push('dependency-lock-versions-invalid');
+    if (
+      !dependency.lockVersions ||
+      typeof dependency.lockVersions !== 'object' ||
+      Array.isArray(dependency.lockVersions) ||
+      Object.values(dependency.lockVersions).some((version) => typeof version !== 'string')
+    )
+      diagnostics.push('dependency-lock-versions-invalid');
     if (dependency.checkoutVersion !== null && typeof dependency.checkoutVersion !== 'string') diagnostics.push('dependency-checkout-version-invalid');
     if (dependency.exactTag !== null && typeof dependency.exactTag !== 'string') diagnostics.push('dependency-exact-tag-invalid');
     if (dependency.clean !== null && typeof dependency.clean !== 'boolean') diagnostics.push('dependency-clean-invalid');

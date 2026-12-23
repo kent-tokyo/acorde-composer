@@ -9,8 +9,7 @@ const SKIPPED_ROLES = new Set(['about', 'services', 'hide', 'hideOthers', 'unhid
 function visibleItems(items = []) {
   const kept = items.filter((item) => !(item.role && SKIPPED_ROLES.has(item.role)));
   // Drop leading, trailing and doubled separators left behind by skipped roles.
-  return kept.filter((item, index) => item.type !== 'separator'
-    || (index > 0 && index < kept.length - 1 && kept[index - 1].type !== 'separator'));
+  return kept.filter((item, index) => item.type !== 'separator' || (index > 0 && index < kept.length - 1 && kept[index - 1].type !== 'separator'));
 }
 
 // Electron marks mnemonics with `&` ("&File"); `&&` is a literal ampersand.
@@ -59,7 +58,10 @@ function buildList(items, close, isMac) {
       list.append(wrapper);
       continue;
     }
-    entry.addEventListener('click', () => { close(); item.click?.(); });
+    entry.addEventListener('click', () => {
+      close();
+      item.click?.();
+    });
     list.append(entry);
   }
   return list;
@@ -71,9 +73,17 @@ export function createMenuBar({ isMac = false } = {}) {
   bar.setAttribute('role', 'menubar');
   bar.setAttribute('aria-label', 'Application menu');
   let openMenu = null;
-  const close = () => { openMenu?.remove(); openMenu = null; bar.querySelectorAll('[aria-expanded="true"]').forEach((item) => item.setAttribute('aria-expanded', 'false')); };
-  document.addEventListener('click', (event) => { if (!bar.contains(event.target)) close(); });
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape') close(); });
+  const close = () => {
+    openMenu?.remove();
+    openMenu = null;
+    bar.querySelectorAll('[aria-expanded="true"]').forEach((item) => item.setAttribute('aria-expanded', 'false'));
+  };
+  document.addEventListener('click', (event) => {
+    if (!bar.contains(event.target)) close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') close();
+  });
   return {
     element: bar,
     render(template) {
@@ -110,14 +120,22 @@ export function createMenuBar({ isMac = false } = {}) {
 let openContextMenu = null;
 export function showContextMenu(template, { x, y, isMac = false }) {
   openContextMenu?.remove();
-  const close = () => { openContextMenu?.remove(); openContextMenu = null; };
+  const close = () => {
+    openContextMenu?.remove();
+    openContextMenu = null;
+  };
   openContextMenu = buildList(template, close, isMac);
   openContextMenu.classList.add('web-context-menu');
   openContextMenu.style.left = `${Math.max(0, x)}px`;
   openContextMenu.style.top = `${Math.max(0, y)}px`;
   document.body.append(openContextMenu);
   setTimeout(() => {
-    const dismiss = (event) => { if (!openContextMenu?.contains(event.target)) { close(); document.removeEventListener('pointerdown', dismiss, true); } };
+    const dismiss = (event) => {
+      if (!openContextMenu?.contains(event.target)) {
+        close();
+        document.removeEventListener('pointerdown', dismiss, true);
+      }
+    };
     document.addEventListener('pointerdown', dismiss, true);
   });
 }

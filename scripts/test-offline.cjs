@@ -21,14 +21,21 @@ const appDir = path.resolve(__dirname, '..', '_site/app');
     page.on('pageerror', (error) => errors.push(error.message));
     await page.goto(`${base}/index.html`);
     // The host registers the worker on https only; localhost stands in for it here.
-    await page.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
-
-    const cachedPaths = () => page.evaluate(async () => {
-      const [name] = await caches.keys();
-      return (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname);
+    await page.evaluate(async () => {
+      await navigator.serviceWorker.register('sw.js');
+      await navigator.serviceWorker.ready;
     });
+
+    const cachedPaths = () =>
+      page.evaluate(async () => {
+        const [name] = await caches.keys();
+        return (await (await caches.open(name)).keys()).map((request) => new URL(request.url).pathname);
+      });
     const installed = await cachedPaths();
-    assert.ok(installed.some((file) => file.endsWith('acorde_composer_engine_wasm_bg.wasm')), 'the editor engine is precached');
+    assert.ok(
+      installed.some((file) => file.endsWith('acorde_composer_engine_wasm_bg.wasm')),
+      'the editor engine is precached',
+    );
     assert.ok(!installed.some((file) => file.includes('/playground/acorde-wasm/')), 'the Playground engine is not part of the first download');
 
     await context.setOffline(true);
@@ -56,4 +63,7 @@ const appDir = path.resolve(__dirname, '..', '_site/app');
     await browser.close();
     server.close();
   }
-})().catch((error) => { console.error(error); process.exitCode = 1; });
+})().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

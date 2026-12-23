@@ -28,7 +28,9 @@
   function handEvents(events, hand) {
     if (hand === 'both') return events;
     return events.filter((event) => {
-      const [part, staff] = String(event.address || '').split(':').map(Number);
+      const [part, staff] = String(event.address || '')
+        .split(':')
+        .map(Number);
       if (!event.address || part !== 0) return true;
       return hand === 'right' ? staff === 0 : staff > 0;
     });
@@ -46,7 +48,13 @@
 
   // The settings dialog. `storage` has read(key) and write(key, value).
   function install({ document: page, storage }) {
-    const read = (key, fallback) => { try { return JSON.parse(storage.read(key) || 'null') ?? fallback; } catch { return fallback; } };
+    const read = (key, fallback) => {
+      try {
+        return JSON.parse(storage.read(key) || 'null') ?? fallback;
+      } catch {
+        return fallback;
+      }
+    };
     let current = settings(read(SETTINGS_KEY, {}));
     const dialog = page.createElement('dialog');
     dialog.id = 'practice-dialog';
@@ -73,11 +81,13 @@
       record: (entry) => storage.write(HISTORY_KEY, JSON.stringify(addHistory(read(HISTORY_KEY, []), entry))),
       open() {
         for (const key of Object.keys(DEFAULTS)) field(key).value = current[key];
-        field('history').replaceChildren(...read(HISTORY_KEY, []).map((entry) => {
-          const item = page.createElement('li');
-          item.textContent = historyLine(entry);
-          return item;
-        }));
+        field('history').replaceChildren(
+          ...read(HISTORY_KEY, []).map((entry) => {
+            const item = page.createElement('li');
+            item.textContent = historyLine(entry);
+            return item;
+          }),
+        );
         dialog.showModal();
       },
     };

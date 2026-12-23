@@ -25,12 +25,25 @@ async function run() {
     try {
       await page.waitForSelector('.sidebar-tabs');
     } catch (error) {
-      const body = (await page.locator('body').innerText().catch(() => '')).slice(0, 1200);
+      const body = (
+        await page
+          .locator('body')
+          .innerText()
+          .catch(() => '')
+      ).slice(0, 1200);
       throw new Error(`Workspace did not load at ${page.url()}. Renderer errors: ${rendererErrors.join(' | ') || 'none'}. Body: ${body}`, { cause: error });
     }
 
     assert.deepEqual(await page.locator('.sidebar-tabs button').allTextContents(), ['Palettes', 'Instruments', 'Properties']);
-    assert.deepEqual(await page.locator('.note-input-group').evaluateAll((groups) => groups.map((group) => group.dataset.group)), ['input', 'duration', 'accidentals', 'lines', 'articulations', 'rhythm', 'voices']);
+    assert.deepEqual(await page.locator('.note-input-group').evaluateAll((groups) => groups.map((group) => group.dataset.group)), [
+      'input',
+      'duration',
+      'accidentals',
+      'lines',
+      'articulations',
+      'rhythm',
+      'voices',
+    ]);
     assert.equal(await page.locator('#duration-buttons .duration-button').count(), 7);
     assert.equal(await page.locator('#recovery').isVisible(), false, 'a fresh profile has no recovered draft notice');
     assert.equal(await page.locator('#diagnostics').isVisible(), false, 'empty diagnostics stay hidden');
@@ -44,7 +57,11 @@ async function run() {
     await page.evaluate(() => dispatchApplicationMenuCommand('view:playback-toolbar'));
     assert.equal(await page.locator('.musescore-playback').isVisible(), false, 'View > Playback toolbar hides the toolbar');
     await page.evaluate(() => dispatchApplicationMenuCommand('view:playback-toolbar'));
-    assert.deepEqual(await page.locator('.musescore-playback > *').evaluateAll((elements) => elements.map((element) => element.id || element.className)), ['rewind-button', 'play-button', 'loop-button', 'metronome-button', 'playback-settings-button', 'playback-counters', 'bpm-select'], 'MuseScore Studio playback toolbar order');
+    assert.deepEqual(
+      await page.locator('.musescore-playback > *').evaluateAll((elements) => elements.map((element) => element.id || element.className)),
+      ['rewind-button', 'play-button', 'loop-button', 'metronome-button', 'playback-settings-button', 'playback-counters', 'bpm-select'],
+      'MuseScore Studio playback toolbar order',
+    );
     assert.equal(await page.locator('#playback-time').innerText(), '0:00:00.0');
     assert.equal(await page.locator('#playback-measure-beat').innerText(), '1.1');
     const metronomeBefore = await page.locator('#metronome-toggle').isChecked();
@@ -76,7 +93,7 @@ async function run() {
     assert.equal(await page.locator('.workspace').isVisible(), false);
     await page.locator('.composer-mode-button[data-mode="score"]').click();
     assert.equal(await page.locator('#sidebar-palettes-tab').getAttribute('aria-selected'), 'true');
-    assert.ok(await page.locator('.palette-section').count() >= 10);
+    assert.ok((await page.locator('.palette-section').count()) >= 10);
 
     await page.locator('#sidebar-instruments-tab').click();
     assert.equal(await page.locator('#sidebar-instruments-tab').getAttribute('aria-selected'), 'true');
@@ -152,7 +169,9 @@ async function run() {
     await page.locator('#tuplet-button').click();
     await page.waitForFunction(() => document.getElementById('tuplet-button')?.getAttribute('aria-pressed') === 'false');
     await page.keyboard.press('Escape');
-    await page.evaluate(() => { selectedAddress = null; });
+    await page.evaluate(() => {
+      selectedAddress = null;
+    });
     await page.locator('#tuplet-button').click();
     assert.equal(await page.locator('#tuplet-select').inputValue(), '3:2', 'without a selection the triplet button arms triplet input');
     await page.locator('#tuplet-button').click();
@@ -173,7 +192,7 @@ async function run() {
     await page.locator('#score [data-acorde-kind="note"][data-voice="1"]').first().waitFor();
     assert.deepEqual(rendererErrors, [], 'workspace interactions must not raise renderer exceptions');
 
-    assert.ok(await page.locator('#score-document-tabs .score-document-tab').count() >= 2);
+    assert.ok((await page.locator('#score-document-tabs .score-document-tab').count()) >= 2);
     await page.evaluate(() => dispatchApplicationMenuCommand('file:export'));
     assert.equal(await page.locator('#export-dialog').getAttribute('open'), '', 'File > Export… opens the export dialog');
     assert.deepEqual(await page.locator('#export-format option').evaluateAll((options) => options.map((option) => option.value)), ['pdf', 'svg', 'musicxml', 'midi', 'abc']);
@@ -194,20 +213,38 @@ async function run() {
     const appendBase = await measureCount();
     await page.evaluate(() => dispatchApplicationMenuCommand('add:measure'));
     await page.waitForFunction((count) => currentScore.parts[0].staves[0].measures.length === count + 1, appendBase);
-    await page.evaluate(() => { selectedRange = [1, 1]; selectedAddress = { part: 0, staff: 0, measure: 1, voice: 0, note: 0 }; void dispatchApplicationMenuCommand('add:measure-insert'); });
+    await page.evaluate(() => {
+      selectedRange = [1, 1];
+      selectedAddress = { part: 0, staff: 0, measure: 1, voice: 0, note: 0 };
+      void dispatchApplicationMenuCommand('add:measure-insert');
+    });
     await page.waitForFunction((count) => currentScore.parts[0].staves[0].measures.length === count + 2, appendBase);
-    await page.evaluate(() => { selectedRange = [1, 2]; selectedAddress = { part: 0, staff: 0, measure: 1, voice: 0, note: 0 }; void dispatchApplicationMenuCommand('tools:remove-range'); });
+    await page.evaluate(() => {
+      selectedRange = [1, 2];
+      selectedAddress = { part: 0, staff: 0, measure: 1, voice: 0, note: 0 };
+      void dispatchApplicationMenuCommand('tools:remove-range');
+    });
     await page.waitForFunction((count) => currentScore.parts[0].staves[0].measures.length === count, appendBase);
     assert.equal(await page.evaluate(() => selectedRange), null, 'Remove selected range clears the removed selection');
-    await page.evaluate(() => { selectedRange = null; selectedAddress = { part: 0, staff: 0, measure: 0, voice: 0, note: 0 }; void dispatchApplicationMenuCommand('add:measure-insert'); });
+    await page.evaluate(() => {
+      selectedRange = null;
+      selectedAddress = { part: 0, staff: 0, measure: 0, voice: 0, note: 0 };
+      void dispatchApplicationMenuCommand('add:measure-insert');
+    });
     await page.locator('#ui-dialog[open] .ui-dialog-message').waitFor();
     assert.match(await page.locator('#ui-dialog[open] .ui-dialog-message').innerText(), /before the first measure/, 'insert before measure 1 explains the Acorde limit');
     await page.locator('#ui-dialog[open] button[value="default"]').click();
     assert.equal(await measureCount(), appendBase);
-    await page.evaluate(() => { selectedAddress = null; });
+    await page.evaluate(() => {
+      selectedAddress = null;
+    });
     await page.keyboard.press('F6');
-    assert.ok(await page.evaluate(() => Boolean(document.activeElement?.closest('.composer-mode-tabs, .musescore-score-actions, .musescore-playback, .editor-toolbar, .sidebar-tabs, #score, .transport'))));
-    console.log('MuseScore workspace E2E passed: modes, panels, palettes, docked Mixer, workspace presets, status controls, score tabs, icon note-input toolbar, playback toolbar, file export/new-score dialogs, score-editing measure commands, and note entry.');
+    assert.ok(
+      await page.evaluate(() => Boolean(document.activeElement?.closest('.composer-mode-tabs, .musescore-score-actions, .musescore-playback, .editor-toolbar, .sidebar-tabs, #score, .transport'))),
+    );
+    console.log(
+      'MuseScore workspace E2E passed: modes, panels, palettes, docked Mixer, workspace presets, status controls, score tabs, icon note-input toolbar, playback toolbar, file export/new-score dialogs, score-editing measure commands, and note entry.',
+    );
   } finally {
     await browser.close();
     server.close();
