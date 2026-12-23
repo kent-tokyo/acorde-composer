@@ -21,6 +21,8 @@ const required = [
   'src/playground/playground.js',
   'src/playground/arrangement-data.js',
   'src/audio-backend.js',
+  'src/svg-sanitize.js',
+  'playground/redirect.js',
   'src/playground/acorde-wasm/acorde_wasm.js',
   'src/playground/acorde-wasm/acorde_wasm_bg.wasm',
   'src/playground/acorde-analysis-wasm/acorde_analysis_wasm.js',

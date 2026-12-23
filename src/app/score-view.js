@@ -132,20 +132,6 @@ function installMeasureHitAreas() {
   fragment.append(...hitAreas.filter(Boolean).reverse());
   scoreRoot.insertBefore(fragment, scoreRoot.firstChild);
 }
-function sanitizedScoreSvg(svg) {
-  const parsed = new DOMParser().parseFromString(String(svg), 'image/svg+xml');
-  const root = parsed.documentElement;
-  if (root.localName !== 'svg' || parsed.querySelector('parsererror')) throw new Error('Rendered score is not valid SVG');
-  root.querySelectorAll('script, foreignObject, iframe, object, embed, audio, video, image, a, animate, animateMotion, animateTransform, set').forEach((element) => element.remove());
-  root.querySelectorAll('*').forEach((element) =>
-    [...element.attributes].forEach((attribute) => {
-      const name = attribute.name.toLowerCase();
-      const value = attribute.value.trim();
-      if (name.startsWith('on') || ((name === 'href' || name === 'xlink:href') && !value.startsWith('#'))) element.removeAttribute(attribute.name);
-    }),
-  );
-  return document.importNode(root, true);
-}
 function updateRenderedScore(svg) {
   updateEngineIndicator('ready');
   $('score').replaceChildren(sanitizedScoreSvg(svg));

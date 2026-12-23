@@ -30,6 +30,11 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
       delete window.showSaveFilePicker;
     });
     const page = await context.newPage();
+    // The app is local-first: nothing may be fetched from anywhere else.
+    const elsewhere = [];
+    page.on('request', (request) => {
+      if (/^https?:/.test(request.url()) && !request.url().startsWith(base)) elsewhere.push(request.url());
+    });
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text());
@@ -171,6 +176,17 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await reopened.evaluate(() => document.querySelector('#save-button').click());
     await reopened.locator('dialog[open]', { hasText: '失われる記譜' }).waitFor({ timeout: 10_000 });
 
+    // The Playground works under its Content Security Policy too.
+    const playground = await context.newPage();
+    playground.on('pageerror', (error) => errors.push(error.message));
+    playground.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await playground.goto(`${base}/playground/index.html`);
+    await playground.waitForSelector('#score-view svg', { timeout: 60_000 });
+    await playground.locator('#arrange-button').click();
+    await playground.waitForFunction(() => document.querySelector('#play-arranged-button')?.disabled === false, null, { timeout: 30_000 });
+    assert.deepEqual(elsewhere, []);
     assert.deepEqual(errors, []);
     console.log(`web app E2E passed (${notes} notes rendered, saved ${saved.length} bytes)`);
   } catch (error) {
