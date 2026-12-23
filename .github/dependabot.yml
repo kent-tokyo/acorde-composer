@@ -1,0 +1,11 @@
+# Cargo is left to the audit workflow: its path dependencies need an Acorde checkout.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

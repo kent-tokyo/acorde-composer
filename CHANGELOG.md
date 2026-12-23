@@ -11,6 +11,7 @@ This file records user-visible releases and the current development delta. Detai
 - The app and the Playground set a Content Security Policy, and the Playground removes scripts from score drawings like the editor does.
 - The app no longer contacts Google Fonts; its two interface fonts are bundled.
 - Updated `serde_json` in the Playground's analysis engine (RUSTSEC-2026-0649, -0650, -0659).
+- CI and publishing: actions are pinned to commits, only the deploy job can publish, and dependencies are audited weekly.
 
 ## 2.0.0 — 2026-12-23
 
