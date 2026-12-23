@@ -153,5 +153,17 @@
     return [...edits, ...ties];
   }
 
-  return { contextAt, pitchAt, lengths, plan };
+  /**
+   * The command that changes a note's pitch and keeps everything else on it.
+   * acorde's add_pitch adds a chord tone instead, so the voice is written back.
+   */
+  function repitch(score, address, pitch) {
+    const items = score?.parts?.[address.part]?.staves?.[address.staff]?.measures?.[address.measure]?.voices?.[address.voice];
+    const note = items?.[address.note];
+    if (!note || note.is_rest || !note.pitches?.length) return null;
+    const notes = items.map((item, index) => (index === address.note ? { ...item, pitches: [{ ...item.pitches[0], ...pitch }, ...item.pitches.slice(1)] } : item));
+    return { type: 'paste_voice', part_index: address.part, staff_index: address.staff, measure_index: address.measure, voice_index: address.voice, notes };
+  }
+
+  return { contextAt, pitchAt, lengths, plan, repitch };
 });
