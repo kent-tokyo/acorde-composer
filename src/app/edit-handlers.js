@@ -31,21 +31,21 @@ function bindUndoRedoControls() {
   $('undo-button').addEventListener('click', async () => {
     await attempt('元に戻せませんでした', async () => {
       currentScore = await window.acorde.undo();
-      await renderAndUpdateCurrentScore();
       history.future.push(history.past.pop());
       scoreCommands.pop();
       $('apply-button').textContent = 'Preview & apply';
       $('apply-button').disabled = false;
       updateHistory();
+      await renderAndUpdateCurrentScore();
     });
   });
   $('redo-button').addEventListener('click', async () => {
     await attempt('やり直せませんでした', async () => {
       currentScore = await window.acorde.redo();
-      await renderAndUpdateCurrentScore();
       history.past.push(history.future.pop());
       scoreCommands.push(history.past.at(-1));
       updateHistory();
+      await renderAndUpdateCurrentScore();
     });
   });
 }

@@ -44,8 +44,9 @@ async function showStartingScore() {
     if (currentScore) return;
     currentScore = result.score;
     updateScoreHeader();
-    await renderAndUpdateCurrentScore();
+    // Named before drawing: a file can be opened while the pages are engraved.
     $('file-name').textContent = 'Untitled score';
+    await renderAndUpdateCurrentScore();
   } catch (error) {
     console.warn(`starting score unavailable: ${userFacingError(error)}`);
   }

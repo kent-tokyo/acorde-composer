@@ -341,7 +341,11 @@ function installBrowserHost() {
   const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   const platform = isMac ? 'darwin' : 'linux';
   const scriptUrl = document.currentScript?.src || document.baseURI;
-  const engine = createEngineClient({ workerUrl: new URL('../../engine/engine-worker.js', scriptUrl) });
+  const workerUrl = new URL('../../engine/engine-worker.js', scriptUrl);
+  const engine = createEngineClient({ workerUrl });
+  // Engraving print pages can take seconds, so it has an engine of its own:
+  // edits are answered meanwhile instead of queuing behind it.
+  let engraver = null;
   const encoder = new TextEncoder();
   const call = (request, bytes = null) => {
     if (!bytes) assertEngineRequestSize(encoder.encode(JSON.stringify(request)).byteLength);
@@ -398,7 +402,12 @@ function installBrowserHost() {
       const data = new Uint8Array(font.length + fallback.length);
       data.set(font);
       data.set(fallback, font.length);
-      return (await call({ op: 'render_current_pages', paper: pageSize.toLowerCase(), landscape, margin_mm: margin * 25.4, font_bytes: font.length }, data)).pages;
+      // Answered once the requests before it are, so the score includes them.
+      await call({ op: 'inspect_engine' });
+      const score = engine.sessionScore();
+      engraver ??= createEngineClient({ workerUrl });
+      await engraver.request({ op: 'load_score', score });
+      return (await engraver.request({ op: 'render_current_pages', paper: pageSize.toLowerCase(), landscape, margin_mm: margin * 25.4, font_bytes: font.length }, data)).pages;
     },
     savePdf: async ({ score, suggestedName, pageSize = 'A4', landscape = false, margin = 0.4 } = {}) => {
       const [font, fallback] = await pdfFonts();

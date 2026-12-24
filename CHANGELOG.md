@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.11.0 — 2026-12-24
+
+- Entering several notes in the page view of a dense score no longer waits for the pages to be engraved between notes: pages are engraved in a worker of their own. Five notes on a four-staff Brahms song now show about 3–3.5 s after the last key instead of 4.7–5.9 s (cloud Linux, Chromium). A single edit takes about 0.05–0.1 s longer. Opening another file while pages are engraved no longer lets the old pages or name land on it.
+
 ## 2.10.0 — 2026-12-24
 
 - Page view and print engraving of dense scores is faster, with identical pages: a four-staff Brahms song went from about 2.2 s to 1.6 s per engraving (cloud Linux, Node).
