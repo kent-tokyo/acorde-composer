@@ -103,6 +103,8 @@ function showScoreContextMenuForTarget(target) {
 // The continuous drawing on screen, so the next one can be applied as changes:
 // `nodes` are the score group's elements in the engine's order.
 let shownScore = null;
+// The print pages on screen, as the engine sent them.
+let shownPages = [];
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 function showWholeScore(drawing) {
@@ -112,6 +114,16 @@ function showWholeScore(drawing) {
   const nodes = root ? [...root.children] : [];
   // A removed element would shift every later index, so only an exact match is patched.
   shownScore = root && drawing.count === nodes.length ? { revision: drawing.revision, root, nodes } : null;
+}
+
+// An unchanged page keeps its element, with the click areas already on it.
+function showPages(pages) {
+  const kept = [...$('score').querySelectorAll(':scope > svg')];
+  const elements = pages.map((page, index) => (page === shownPages[index] && kept[index]?.isConnected ? kept[index] : sanitizedScoreSvg(page)));
+  for (const element of elements) element.querySelectorAll('.acorde-selected, .acorde-range, .acorde-playing').forEach((item) => item.classList.remove('acorde-selected', 'acorde-range', 'acorde-playing'));
+  removeGhostNote();
+  $('score').replaceChildren(...elements);
+  shownPages = pages;
 }
 
 // Puts a rendering's changes on screen and keeps every other element.
@@ -192,7 +204,7 @@ function updateRenderedScore(svg) {
   const paged = Array.isArray(svg);
   if (paged) {
     shownScore = null;
-    $('score').replaceChildren(...svg.map(sanitizedScoreSvg));
+    showPages(svg);
   } else if (!svg.ops) showWholeScore(svg);
   else if (!patchScore(svg)) {
     shownScore = null;

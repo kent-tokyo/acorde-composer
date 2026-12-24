@@ -55,6 +55,7 @@ function installPageHitAreas() {
   $('score')
     .querySelectorAll(':scope > svg')
     .forEach((page) => {
+      if (page.querySelector('.acorde-measure-hit-area')) return;
       const staves = [...page.querySelectorAll('.acorde-staff')].map((staff) => {
         const lines = [...staff.querySelectorAll(':scope > .acorde-staff-line')];
         const ys = lines.map((line) => Number(line.getAttribute('y1')));
