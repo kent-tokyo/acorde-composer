@@ -1,6 +1,6 @@
 {
   "name": "acorde-composer",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "description": "A browser-based score editor for the acorde music engine.",
   "scripts": {
     "start": "node scripts/build-web.cjs --with-engine && node scripts/serve-web.cjs",
