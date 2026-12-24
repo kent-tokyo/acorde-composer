@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.10.0 — 2026-12-24
+
+- Page view and print engraving of dense scores is faster, with identical pages: a four-staff Brahms song went from about 2.2 s to 1.6 s per engraving (cloud Linux, Node).
+
 ## 2.9.0 — 2026-12-24
 
 - Editing long scores is faster: only what changed is sent and redrawn. In the continuous view an edit of a 1,000-measure score went from about 0.23 s to 0.12 s (cloud Linux, Chromium), and opening it from about 0.9 s to 0.6 s.

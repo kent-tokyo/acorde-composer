@@ -179,7 +179,7 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await reopened.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click();
     // The recovered draft is unsaved, so Composer asks before replacing it.
     const [mxlChooser] = await Promise.all([reopened.waitForEvent('filechooser'), reopened.locator('dialog[open] button', { hasText: 'Continue' }).click()]);
-    await mxlChooser.setFiles(path.join(root, 'acorde/tests/fixtures/openscore_lieder_brahms_gestillte_sehnsucht.mxl'));
+    await mxlChooser.setFiles(path.join(root, 'acorde/tests/fixtures/openscore_lieder_webern_so_ich_traurig_bin.mxl'));
     await reopened.waitForFunction(() => /dynamics or hairpins would be written back differently/.test(document.querySelector('#diagnostics')?.textContent || ''), null, { timeout: 30_000 });
     await reopened.evaluate(() => document.querySelector('#save-button').click());
     await reopened.locator('dialog[open]', { hasText: '失われる記譜' }).waitFor({ timeout: 10_000 });
