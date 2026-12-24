@@ -77,11 +77,12 @@ async function applyCommand(command, label = 'Composer') {
   currentScore = await window.acorde.applyCommand(command, label);
   markDirty();
   updateScoreHeader();
-  await renderAndUpdateCurrentScore();
+  // Recorded before drawing: another score can be opened while pages are engraved.
   history.past.push(command);
   history.future.length = 0;
   scoreCommands.push(command);
   updateHistory();
+  await renderAndUpdateCurrentScore();
 }
 function pitchFromMidi(midi) {
   const names = [

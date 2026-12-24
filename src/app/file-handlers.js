@@ -45,7 +45,6 @@ function bindRecoveryControls() {
       selectedAddress = null;
       selectedRange = null;
       updateScoreHeader();
-      await renderAndUpdateCurrentScore();
       $('file-name').textContent = 'Recovered draft';
       resetHistory();
       $('recovery').classList.add('hidden');
@@ -54,6 +53,9 @@ function bindRecoveryControls() {
       persistAutosave();
       draftStore.discard([draft.session]).catch(() => {});
       removeStoredValue(LEGACY_AUTOSAVE_KEY);
+      // Pages of the score shown before must not land on the recovered one.
+      renderCoordinator.invalidate();
+      await renderAndUpdateCurrentScore();
     });
   });
   $('discard-recovery').addEventListener('click', () => {

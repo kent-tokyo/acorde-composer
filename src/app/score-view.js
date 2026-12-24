@@ -247,6 +247,8 @@ function commitRenderedScore(svg) {
   if (wantsPageView()) {
     // The old score must not stay clickable while the pages are engraved.
     $('score').replaceChildren();
+    // Pages still being engraved belong to the old score.
+    renderCoordinator.invalidate();
     return renderAndUpdateCurrentScore();
   }
   const shown = renderCoordinator.commit(svg, updateRenderedScore);

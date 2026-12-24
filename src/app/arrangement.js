@@ -14,6 +14,6 @@ async function replaceScore(score) {
   scoreCommands.push(step);
   updateHistory();
   updateScoreHeader();
-  await renderAndUpdateCurrentScore();
   markDirty();
+  await renderAndUpdateCurrentScore();
 }
