@@ -404,7 +404,7 @@ function installBrowserHost() {
     },
     undo: () => call({ op: 'undo' }),
     redo: () => call({ op: 'redo' }),
-    renderCurrent: (width, options = {}) => call({ op: 'render_current', width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive }),
+    renderCurrent: (width, options = {}) => call({ op: 'render_current', width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive, base: options.base }),
     loadScore: (score) => call({ op: 'load_score', score }),
     replaceScore: (score) => call({ op: 'replace_score', score }),
     // The score on screen no longer comes from the opened file, so Save must ask where.

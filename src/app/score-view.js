@@ -77,6 +77,7 @@ async function renderCurrentScore() {
   const pages = await renderPageView();
   if (pages) return pages;
   const options = currentRenderOptions();
+  options.base = shownScore?.root.isConnected ? shownScore.revision : null;
   return window.acorde.renderCurrent(options.width, options);
 }
 function showScoreContextMenuForTarget(target) {
@@ -98,6 +99,58 @@ function showScoreContextMenuForTarget(target) {
   }
   const measureCount = currentScore.parts?.[contextTarget.part]?.staves?.[contextTarget.staff]?.measures?.length || 0;
   window.acorde.showScoreContextMenu?.({ hasScore: true, kind, canDelete: kind !== 'measure' || measureCount > 1, shortcutOverrides });
+}
+// The continuous drawing on screen, so the next one can be applied as changes:
+// `nodes` are the score group's elements in the engine's order.
+let shownScore = null;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function showWholeScore(drawing) {
+  const svg = typeof drawing === 'string' ? drawing : drawing.svg;
+  $('score').replaceChildren(sanitizedScoreSvg(svg));
+  const root = $('score').querySelector(':scope > svg > .acorde-score');
+  const nodes = root ? [...root.children] : [];
+  // A removed element would shift every later index, so only an exact match is patched.
+  shownScore = root && drawing.count === nodes.length ? { revision: drawing.revision, root, nodes } : null;
+}
+
+// Puts a rendering's changes on screen and keeps every other element.
+function patchScore({ revision, base, head, ops }) {
+  if (!shownScore?.root.isConnected || shownScore.revision !== base) return false;
+  const { root, nodes } = shownScore;
+  const fresh = ops.filter((op) => typeof op === 'string');
+  const parsed = sanitizedScoreSvg(`<svg xmlns="${SVG_NS}">${fresh.join('')}</svg>`);
+  if (parsed.children.length !== fresh.length) return false;
+  const added = [...parsed.children];
+  let used = 0;
+  const next = [];
+  for (const op of ops) {
+    if (typeof op === 'string') next.push(added[used++]);
+    else for (let index = op[0]; index < op[0] + op[1]; index += 1) next.push(nodes[index]);
+  }
+  removeGhostNote();
+  root.querySelectorAll(':scope > .acorde-measure-hit-area').forEach((area) => area.remove());
+  root.querySelectorAll('.acorde-selected, .acorde-range, .acorde-playing').forEach((element) => element.classList.remove('acorde-selected', 'acorde-range', 'acorde-playing'));
+  let cursor = root.firstChild;
+  for (const node of next) {
+    if (node === cursor) cursor = cursor.nextSibling;
+    else root.insertBefore(node, cursor);
+  }
+  while (cursor) {
+    const following = cursor.nextSibling;
+    cursor.remove();
+    cursor = following;
+  }
+  // The new size and title.
+  const size = sanitizedScoreSvg(`${head}</svg>`);
+  const svg = root.parentNode;
+  for (const name of ['width', 'height', 'viewBox']) svg.setAttribute(name, size.getAttribute(name));
+  for (const tag of ['title', 'desc']) {
+    const element = svg.querySelector(`:scope > ${tag}`);
+    if (element) element.textContent = size.querySelector(tag)?.textContent || '';
+  }
+  shownScore = { revision, root, nodes: next };
+  return true;
 }
 function installMeasureHitAreas() {
   const svg = $('score').querySelector('svg');
@@ -137,8 +190,15 @@ function installMeasureHitAreas() {
 function updateRenderedScore(svg) {
   updateEngineIndicator('ready');
   const paged = Array.isArray(svg);
-  if (paged) $('score').replaceChildren(...svg.map(sanitizedScoreSvg));
-  else $('score').replaceChildren(sanitizedScoreSvg(svg));
+  if (paged) {
+    shownScore = null;
+    $('score').replaceChildren(...svg.map(sanitizedScoreSvg));
+  } else if (!svg.ops) showWholeScore(svg);
+  else if (!patchScore(svg)) {
+    shownScore = null;
+    void renderAndUpdateCurrentScore();
+    return;
+  }
   document.querySelector('.score-paper')?.classList.toggle('page-view', paged);
   const interactiveSvgs = [...$('score').querySelectorAll(':scope > svg')];
   interactiveSvgs.forEach((interactiveSvg, index) => {
@@ -156,7 +216,7 @@ function updateRenderedScore(svg) {
   renderTimeline();
   renderDocumentTabs();
   installNoteInteractions();
-  installMeasureInteractions(interactiveSvgs);
+  installMeasureInteractions();
   installMeasureTextInteractions();
   installScoreContextMenu();
   syncSelectionPlaybackControl();

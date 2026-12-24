@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 mod arrange;
 mod instrument;
 mod pages;
+mod patch;
 mod pdf;
 mod soundfont;
 
@@ -124,6 +125,9 @@ enum Request {
     ApplyCommand {
         command: Command,
         label: Option<String>,
+        /// Answer with only the changed measures where that is safe.
+        #[serde(default)]
+        patch: bool,
     },
     Undo,
     Redo,
@@ -391,13 +395,23 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
                 .ok_or_else(|| format!("part {part_index} not found"))?,
         )
         .map_err(|error| error.to_string()),
-        Request::ApplyCommand { command, label } => {
+        Request::ApplyCommand {
+            command,
+            label,
+            patch,
+        } => {
             let state = engine
                 .as_mut()
                 .ok_or_else(|| "no score is loaded".to_string())?;
-            state
+            let before = (patch && patch::can_patch(&command)).then(|| patch::shape(&state.score));
+            let hint = state
                 .batch_apply_labeled(vec![command], label.as_deref().unwrap_or("Composer"))
                 .map_err(|error| error.to_string())?;
+            if let Some(patched) =
+                before.and_then(|before| patch::measure_patch(&mut state.score, &hint, &before))
+            {
+                return patched;
+            }
             serde_json::to_value(&state.score).map_err(|error| error.to_string())
         }
         Request::Undo => {

@@ -877,6 +877,7 @@ fn notation_commands_cross_json_ipc_boundary() {
     .expect("Composer command schema matches acorde");
     let value = handle(
         Request::ApplyCommand {
+            patch: false,
             command,
             label: Some("SetDynamic".into()),
         },
@@ -897,6 +898,7 @@ fn notation_commands_cross_json_ipc_boundary() {
     .expect("Composer repeat-clear schema matches acorde");
     handle(
         Request::ApplyCommand {
+            patch: false,
             command: clear_repeat,
             label: Some("ClearBarline".into()),
         },
@@ -917,6 +919,7 @@ fn notation_commands_cross_json_ipc_boundary() {
     .expect("Composer ottava-clear schema matches acorde");
     handle(
         Request::ApplyCommand {
+            patch: false,
             command: clear_ottava,
             label: Some("ClearOttava".into()),
         },
@@ -987,6 +990,7 @@ fn multi_voice_edit_keeps_source_voice_numbers_timing_and_playback_identity() {
     .expect("voice two add-note command deserializes");
     handle(
         Request::ApplyCommand {
+            patch: false,
             command: add_note,
             label: Some("AddNote".into()),
         },
@@ -1040,6 +1044,7 @@ fn advanced_notation_commands_roundtrip_glissando_and_cross_staff() {
     .expect("glissando command deserializes");
     handle(
         Request::ApplyCommand {
+            patch: false,
             command: glissando,
             label: Some("SetGlissando".into()),
         },
@@ -1094,6 +1099,7 @@ fn typed_spanner_update_remove_and_undo_cross_the_composer_engine_boundary() {
             .expect("update spanner command deserializes");
     handle(
         Request::ApplyCommand {
+            patch: false,
             command: update,
             label: Some("UpdateSpanner".into()),
         },
@@ -1121,6 +1127,7 @@ fn typed_spanner_update_remove_and_undo_cross_the_composer_engine_boundary() {
             .expect("remove spanner command deserializes");
     let removed = handle(
         Request::ApplyCommand {
+            patch: false,
             command: remove,
             label: Some("RemoveSpanner".into()),
         },
@@ -1184,6 +1191,7 @@ fn adaptive_current_render_survives_measure_growth_and_narrow_widths() {
         .expect("add-measure command deserializes");
         handle(
             Request::ApplyCommand {
+                patch: false,
                 command,
                 label: Some("AddMeasure".into()),
             },
@@ -1212,6 +1220,7 @@ fn adaptive_current_render_survives_measure_growth_and_narrow_widths() {
         .expect("delete-measure command deserializes");
         handle(
             Request::ApplyCommand {
+                patch: false,
                 command,
                 label: Some("DeleteMeasure".into()),
             },
