@@ -241,6 +241,7 @@ function commitRenderedScore(svg) {
     $('score').replaceChildren();
     return renderAndUpdateCurrentScore();
   }
+  viewportRenderWidth = currentRenderOptions().width;
   return renderCoordinator.commit(svg, updateRenderedScore);
 }
 async function renderAndUpdateCurrentScore() {

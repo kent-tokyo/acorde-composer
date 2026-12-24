@@ -214,6 +214,21 @@ async function checkSaveLosses(call, report, { isMusicXml, extension, content, b
   return { report: { ...report, diagnostics: [...losses, ...(report.diagnostics || [])] }, losses };
 }
 
+// The first drawing of a score, at the size the editor will show it, so it is
+// not drawn a second time and the next edit can be applied to it as changes.
+function renderOpenedScore(call) {
+  const options = window.currentRenderOptions?.() || { width: 900 };
+  return call({ op: 'render_current', width: options.width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive, base: null });
+}
+
+// Resolves once the next frame has been drawn; a hidden tab draws none.
+function afterPaint() {
+  return new Promise((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, 0));
+    setTimeout(resolve, 500);
+  });
+}
+
 // The open document: which file it came from and whether Save may write back to it.
 function createDocumentSession({ call, engine, onRecentChanged }) {
   let documentHandle = null;
@@ -238,23 +253,24 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
     const score = parsed.score;
     // If the new score cannot be drawn, the screen keeps the old one, and the engine must too.
     const previous = engine.sessionScore();
-    await call({ op: 'load_score', score });
+    await call({ op: 'load_parsed' });
     let svg;
     try {
-      svg = await call({ op: 'render_current', width: 900 });
+      svg = await renderOpenedScore(call);
     } catch (error) {
       if (previous) await call({ op: 'load_score', score: previous }).catch(() => {});
       throw error;
     }
     const isMusicXml = !binary && extension !== '.abc';
-    const { report, losses } = await checkSaveLosses(call, parsed, { isMusicXml, extension, content, bytes });
+    // Compared after the score is on screen; Save waits for it.
+    const losses = afterPaint().then(() => checkSaveLosses(call, parsed, { isMusicXml, extension, content, bytes }));
     documentHandle = isMusicXml ? handle : null;
     documentModified = documentHandle ? file.lastModified : null;
     if (handle) {
       await rememberRecentFile(handle);
       onRecentChanged();
     }
-    return { filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report, svg, losses };
+    return { filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report: parsed, svg, lossCheck: losses };
   }
 
   const open = async () => {
@@ -270,8 +286,8 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
   const create = async (template = 'piano', options = {}) => {
     const xml = buildNewScoreXml(template, { fifths: options?.fifths, beats: options?.beats, beatType: options?.beatType, measures: options?.measures });
     const report = await call({ op: 'parse_musicxml_report', xml });
-    await call({ op: 'load_score', score: report.score });
-    const svg = await call({ op: 'render_current', width: 900 });
+    await call({ op: 'load_parsed' });
+    const svg = await renderOpenedScore(call);
     documentHandle = null;
     return { score: report.score, report, svg };
   };

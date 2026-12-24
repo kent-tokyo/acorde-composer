@@ -27,6 +27,8 @@ export function applyScorePatch(previous, { patch, score }) {
 
 // Ops whose result is the score the engine session now holds.
 const SESSION_OPS = new Set(['load_score', 'replace_score', 'apply_command', 'undo', 'redo']);
+// Ops whose result carries a parsed score that `load_parsed` can load.
+const PARSE_OPS = new Set(['parse_musicxml_report', 'parse_abc_report', 'parse_midi_report', 'parse_mxl_report']);
 
 export function createEngineClient({ workerUrl, WorkerImpl = globalThis.Worker, timeoutMs = null } = {}) {
   if (!workerUrl) throw new TypeError('engine worker URL is required');
@@ -36,6 +38,7 @@ export function createEngineClient({ workerUrl, WorkerImpl = globalThis.Worker, 
   let worker = null;
   let timer = null;
   let sessionScore = null;
+  let parsedScore = null;
 
   const failPending = (message) => {
     for (const { reject } of pending.values()) reject(new Error(message));
@@ -67,6 +70,8 @@ export function createEngineClient({ workerUrl, WorkerImpl = globalThis.Worker, 
       pending.delete(id);
       const value = ok && result?.patch ? applyScorePatch(sessionScore, result) : result;
       if (ok && SESSION_OPS.has(item.op)) sessionScore = value;
+      if (ok && PARSE_OPS.has(item.op)) parsedScore = value.score;
+      if (ok && item.op === 'load_parsed') sessionScore = parsedScore;
       ok ? item.resolve(value) : item.reject(new Error(error || 'acorde engine request failed'));
       watch();
     });

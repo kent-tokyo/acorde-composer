@@ -35,6 +35,7 @@ function clearDirty() {
 }
 async function saveCurrentDocument(saveAs = false) {
   if (!currentScore) return uiAlert('先に楽譜を開いてください。');
+  await openedLossCheck;
   if (openedLosses.length) {
     if (!(await uiConfirm(`この楽譜には、保存すると失われる記譜があります: ${openedLosses.map((item) => item.loss_reason).join('、')}。元のファイルは残し、別のファイルとして保存しますか？`)))
       return null;
@@ -126,7 +127,7 @@ function revealQuickStartAfterRecovery() {
 }
 function applyOpenedScoreResult(result) {
   resetArrangement();
-  openedLosses = result.losses || [];
+  openedLosses = [];
   currentScore = result.score;
   selectedAddress = null;
   selectedRange = null;
@@ -136,6 +137,13 @@ function applyOpenedScoreResult(result) {
   showDiagnostics(result.report);
   commitRenderedScore(result.svg);
   clearDirty();
+  const check = result.lossCheck?.then(({ report, losses }) => {
+    // Another score may have been opened or created meanwhile.
+    if (openedLossCheck !== check) return;
+    openedLosses = losses;
+    showDiagnostics(report);
+  });
+  openedLossCheck = check || null;
 }
 async function openRecentScoreAt(index, confirmDiscard = true) {
   if (!Number.isInteger(index) || index < 0) return;
