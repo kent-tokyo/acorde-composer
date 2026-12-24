@@ -36,6 +36,7 @@ function bindRecoveryControls() {
   $('recover-button').addEventListener('click', async () => {
     await attempt('下書きを復旧できませんでした', async () => {
       openedLosses = [];
+      openedLossCheck = null;
       const draft = recoverableDrafts[Number($('recovery-version').value) || 0];
       if (!draft?.score) throw new Error('Saved draft is unavailable');
       currentScore = await window.acorde.loadScore(draft.score);
@@ -93,6 +94,7 @@ function bindNewScoreButton() {
     await attempt('新規譜面を作成できませんでした', async () => {
       const result = await window.acorde.newScore();
       openedLosses = [];
+      openedLossCheck = null;
       resetArrangement();
       currentScore = result.score;
       selectedAddress = null;
@@ -118,6 +120,7 @@ function bindTemplateForm() {
     await attempt('テンプレートから新規譜面を作成できませんでした', async () => {
       const result = await window.acorde.newScore($('template-select').value, newScoreTemplateOptions());
       openedLosses = [];
+      openedLossCheck = null;
       resetArrangement();
       currentScore = result.score;
       selectedAddress = null;

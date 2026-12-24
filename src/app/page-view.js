@@ -8,11 +8,12 @@ let scoreViewChosen = false;
 function chooseScoreView() {
   scoreViewChosen = true;
 }
-function wantsPageView() {
+// Also picks the view for `score`, which decides how wide the drawing is.
+function wantsPageView(score = currentScore) {
   const select = $('score-view-mode');
-  if (!select || !currentScore) return false;
+  if (!select || !score) return false;
   if (!scoreViewChosen) {
-    const staffMeasures = currentScore.parts.reduce((total, part) => total + part.staves.reduce((sum, staff) => sum + staff.measures.length, 0), 0);
+    const staffMeasures = score.parts.reduce((total, part) => total + part.staves.reduce((sum, staff) => sum + staff.measures.length, 0), 0);
     select.value = staffMeasures <= PAGE_VIEW_LIMIT ? 'page' : 'continuous';
     document.querySelector('.score-area')?.classList.toggle('continuous-view', select.value === 'continuous');
   }
@@ -55,6 +56,7 @@ function installPageHitAreas() {
   $('score')
     .querySelectorAll(':scope > svg')
     .forEach((page) => {
+      if (page.querySelector('.acorde-measure-hit-area')) return;
       const staves = [...page.querySelectorAll('.acorde-staff')].map((staff) => {
         const lines = [...staff.querySelectorAll(':scope > .acorde-staff-line')];
         const ys = lines.map((line) => Number(line.getAttribute('y1')));

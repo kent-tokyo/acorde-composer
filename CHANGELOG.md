@@ -2,6 +2,12 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.9.0 — 2026-12-24
+
+- Editing long scores is faster: only what changed is sent and redrawn. In the continuous view an edit of a 1,000-measure score went from about 0.23 s to 0.12 s (cloud Linux, Chromium), and opening it from about 0.9 s to 0.6 s.
+- Typing quickly no longer queues a redraw for every note.
+- The check for what saving would lose now runs after the opened score is on screen. Save waits for it.
+
 ## 2.8.0 — 2026-12-23
 
 - Playback without a SoundFont now sounds different for each instrument family (piano, accordion and organ, guitar, bass, strings, brass, winds), and sustaining instruments hold their notes.

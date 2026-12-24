@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 mod arrange;
 mod instrument;
 mod pages;
+mod patch;
 mod pdf;
 mod soundfont;
 
@@ -112,6 +113,9 @@ enum Request {
     LoadScore {
         score: Score,
     },
+    /// Loads the score of the last `parse_*_report` answer without the host
+    /// sending it back. Only an engine session keeps that score.
+    LoadParsed,
     /// Replaces the whole score as one undoable step (arranging, and removing
     /// an arrangement).
     ReplaceScore {
@@ -124,6 +128,9 @@ enum Request {
     ApplyCommand {
         command: Command,
         label: Option<String>,
+        /// Answer with only the changed measures where that is safe.
+        #[serde(default)]
+        patch: bool,
     },
     Undo,
     Redo,
@@ -378,6 +385,7 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
         } => serde_json::to_value(set_instrument(score, part_index, semitones)?)
             .map_err(|error| error.to_string()),
         Request::ReplaceScore { .. } => Err("replace_score needs an engine session".to_string()),
+        Request::LoadParsed => Err("load_parsed needs an engine session".to_string()),
         Request::LoadScore { score } => {
             let mut next = ScoreEngine::new();
             next.replace_score(score);
@@ -391,13 +399,23 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
                 .ok_or_else(|| format!("part {part_index} not found"))?,
         )
         .map_err(|error| error.to_string()),
-        Request::ApplyCommand { command, label } => {
+        Request::ApplyCommand {
+            command,
+            label,
+            patch,
+        } => {
             let state = engine
                 .as_mut()
                 .ok_or_else(|| "no score is loaded".to_string())?;
-            state
+            let before = (patch && patch::can_patch(&command)).then(|| patch::shape(&state.score));
+            let hint = state
                 .batch_apply_labeled(vec![command], label.as_deref().unwrap_or("Composer"))
                 .map_err(|error| error.to_string())?;
+            if let Some(patched) =
+                before.and_then(|before| patch::measure_patch(&mut state.score, &hint, &before))
+            {
+                return patched;
+            }
             serde_json::to_value(&state.score).map_err(|error| error.to_string())
         }
         Request::Undo => {
@@ -537,6 +555,8 @@ pub struct EngineSession {
     replaced: Vec<ScoreEngine>,
     /// Undone replacements, each with the score it was made from.
     undone: Vec<(ScoreEngine, serde_json::Value)>,
+    /// The score of the last parsed file, until [`Request::LoadParsed`].
+    parsed: Option<serde_json::Value>,
 }
 
 /// Replacements that stay undoable.
@@ -606,9 +626,28 @@ impl EngineSession {
                 serde_json::to_value(&state.score).map_err(|error| error.to_string())
             }
             request => {
-                let loads = matches!(request, Request::LoadScore { .. });
+                let loads = matches!(request, Request::LoadScore { .. } | Request::LoadParsed);
                 let edits = matches!(request, Request::ApplyCommand { .. });
-                let result = handle(request, &mut self.engine)?;
+                let parses = matches!(
+                    request,
+                    Request::ParseMusicxmlReport { .. }
+                        | Request::ParseAbcReport { .. }
+                        | Request::ParseMidiReport { .. }
+                        | Request::ParseMxlReport { .. }
+                );
+                let result = if matches!(request, Request::LoadParsed) {
+                    let score = self.parsed.take().ok_or("no parsed score to load")?;
+                    let score = serde_json::from_value(score).map_err(|e| e.to_string())?;
+                    let mut next = ScoreEngine::new();
+                    next.replace_score(score);
+                    self.engine = Some(next);
+                    serde_json::Value::Null
+                } else {
+                    handle(request, &mut self.engine)?
+                };
+                if parses {
+                    self.parsed = result.get("score").cloned();
+                }
                 if loads {
                     self.replaced.clear();
                 }

@@ -102,38 +102,21 @@ function installNoteInteractions() {
     .querySelectorAll('[data-acorde-kind="note"]')
     .forEach((note) => {
       playbackNoteByAddress.set(note.dataset.noteAddr, note);
+      if (note.hasAttribute('tabindex')) return;
       note.setAttribute('tabindex', '0');
       note.setAttribute('role', 'button');
       note.setAttribute('aria-label', `Score note, measure ${Number(note.dataset.measure) + 1}, voice ${Number(note.dataset.voice) + 1}, note ${Number(note.dataset.note) + 1}`);
-      note.addEventListener('click', (event) => handleNoteClick(note, event));
-      note.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          selectRenderedNote(note, event.shiftKey);
-        } else openContextMenuFromKey(event, note);
-      });
     });
+  installScoreEvents();
 }
-function installMeasureInteractions(interactiveSvgs) {
-  const measureHitAreas = [...$('score').querySelectorAll('.acorde-measure-hit-area')];
-  measureHitAreas.forEach((measure) => {
-    measure.setAttribute('tabindex', '0');
-    measure.setAttribute('role', 'button');
-    measure.setAttribute('aria-label', `Measure ${Number(measure.dataset.measure) + 1}`);
-    measure.addEventListener('keydown', (event) => openContextMenuFromKey(event, measure));
-    measure.addEventListener('click', (event) => addNoteAtMeasure(measure, event));
-  });
-  // Clicks that land between hit areas still count for the measure under the pointer.
-  interactiveSvgs.forEach((svg) => {
-    svg.addEventListener('click', (event) => {
-      if (toolMode === 'select' || event.target.closest?.('[data-acorde-kind="note"], [data-acorde-kind="rest"], .acorde-measure-hit-area')) return;
-      const measure = measureHitAreas.find((candidate) => {
-        const bounds = candidate.getBoundingClientRect();
-        return event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
-      });
-      if (measure) void addNoteAtMeasure(measure, event);
+function installMeasureInteractions() {
+  $('score')
+    .querySelectorAll('.acorde-measure-hit-area')
+    .forEach((measure) => {
+      measure.setAttribute('tabindex', '0');
+      measure.setAttribute('role', 'button');
+      measure.setAttribute('aria-label', `Measure ${Number(measure.dataset.measure) + 1}`);
     });
-  });
 }
 function installMeasureTextInteractions() {
   $('score')
@@ -141,8 +124,36 @@ function installMeasureTextInteractions() {
     .forEach((text) => {
       text.setAttribute('tabindex', '0');
       text.setAttribute('role', 'button');
-      text.addEventListener('keydown', (event) => openContextMenuFromKey(event, text));
     });
+}
+// Bound once: #score outlives the elements that each render replaces or keeps.
+function installScoreEvents() {
+  const scoreElement = $('score');
+  if (scoreElement.dataset.scoreEventsBound === 'true') return;
+  scoreElement.dataset.scoreEventsBound = 'true';
+  scoreElement.addEventListener('click', (event) => {
+    const note = event.target.closest?.('[data-acorde-kind="note"]');
+    if (note) return void handleNoteClick(note, event);
+    const area = event.target.closest?.('.acorde-measure-hit-area');
+    if (area) return void addNoteAtMeasure(area, event);
+    // Clicks that land between hit areas still count for the measure under the pointer.
+    if (toolMode === 'select' || event.target.closest?.('[data-acorde-kind="rest"]') || !event.target.closest?.('svg')) return;
+    const measure = [...scoreElement.querySelectorAll('.acorde-measure-hit-area')].find((candidate) => {
+      const bounds = candidate.getBoundingClientRect();
+      return event.clientX >= bounds.left && event.clientX <= bounds.right && event.clientY >= bounds.top && event.clientY <= bounds.bottom;
+    });
+    if (measure) void addNoteAtMeasure(measure, event);
+  });
+  scoreElement.addEventListener('keydown', (event) => {
+    const note = event.target.closest?.('[data-acorde-kind="note"]');
+    if (note && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      selectRenderedNote(note, event.shiftKey);
+      return;
+    }
+    const target = note || event.target.closest?.('.acorde-measure-hit-area, [data-acorde-kind="measure-text"]');
+    if (target) openContextMenuFromKey(event, target);
+  });
 }
 // Bound once: #score outlives the SVG that each render replaces.
 function installScoreContextMenu() {

@@ -184,6 +184,30 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await reopened.evaluate(() => document.querySelector('#save-button').click());
     await reopened.locator('dialog[open]', { hasText: '失われる記譜' }).waitFor({ timeout: 10_000 });
 
+    // A long score shows the continuous drawing, where an edit replaces only
+    // what changed and must give the same drawing as a whole redraw.
+    const long = await context.newPage();
+    long.on('pageerror', (error) => errors.push(error.message));
+    long.on('dialog', (dialog) => dialog.accept());
+    await long.goto(`${base}/index.html`);
+    await long.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
+    const [longChooser] = await Promise.all([long.waitForEvent('filechooser'), long.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click()]);
+    await longChooser.setFiles(path.join(root, 'qa/fixtures/performance/1000-measures.musicxml'));
+    await long.waitForFunction(() => document.querySelector('#file-name')?.textContent === '1000-measures.musicxml' && document.querySelectorAll('#score [data-acorde-kind="note"]').length > 900, null, { timeout: 60_000 });
+    const patched = await long.evaluate(async () => {
+      const drawing = () => document.querySelector('#score .acorde-score').innerHTML.replace(/ class="acorde-selected"| acorde-selected/g, '');
+      const far = document.querySelector('#score .acorde-measure[data-measure="100"]');
+      selectRenderedNote(document.querySelector('#score [data-acorde-kind="note"][data-measure="501"]'));
+      await transposeSelected(2);
+      const after = drawing();
+      const kept = document.querySelector('#score .acorde-measure[data-measure="100"]') === far;
+      shownScore = null;
+      await renderAndUpdateCurrentScore();
+      return { kept, same: drawing() === after };
+    });
+    assert.deepEqual(patched, { kept: true, same: true });
+    await long.close();
+
     // The Playground works under its Content Security Policy too.
     const playground = await context.newPage();
     playground.on('pageerror', (error) => errors.push(error.message));

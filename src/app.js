@@ -34,6 +34,8 @@ let positionTimer = null;
 let dirty = false;
 // Notation of the opened file that saving would drop (see lib/fidelity.cjs).
 let openedLosses = [];
+// Resolves once the opened file has been compared with what saving would write.
+let openedLossCheck = null;
 let autosaveTimer = null;
 let lastDiagnosticsReport = null;
 let midiInput = null;
