@@ -132,8 +132,10 @@ async function run() {
     assert.equal(await page.locator('#sidebar-properties-tab').getAttribute('aria-selected'), 'true');
     await page.locator('#workspace-select').selectOption('default');
 
+    // New draws the score asynchronously, so wait past the areas already on screen.
+    await page.locator('#score .acorde-measure-hit-area').evaluateAll((areas) => areas.forEach((area) => { area.dataset.stale = '1'; }));
     await page.locator('#new-button').evaluate((button) => button.click());
-    const measure = page.locator('#score .acorde-measure-hit-area').first();
+    const measure = page.locator('#score .acorde-measure-hit-area:not([data-stale])').first();
     await measure.waitFor();
     await page.keyboard.press('N');
     assert.equal(await page.locator('#note-tool').getAttribute('aria-pressed'), 'true');
