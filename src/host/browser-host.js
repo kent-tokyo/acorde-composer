@@ -216,8 +216,8 @@ async function checkSaveLosses(call, report, { isMusicXml, extension, content, b
 
 // The first drawing of a score, at the size the editor will show it, so it is
 // not drawn a second time and the next edit can be applied to it as changes.
-function renderOpenedScore(call) {
-  const options = window.currentRenderOptions?.() || { width: 900 };
+function renderOpenedScore(call, score) {
+  const options = window.openedRenderOptions?.(score) || { width: 900 };
   return call({ op: 'render_current', width: options.width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive, base: null });
 }
 
@@ -256,7 +256,7 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
     await call({ op: 'load_parsed' });
     let svg;
     try {
-      svg = await renderOpenedScore(call);
+      svg = await renderOpenedScore(call, score);
     } catch (error) {
       if (previous) await call({ op: 'load_score', score: previous }).catch(() => {});
       throw error;
@@ -287,7 +287,7 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
     const xml = buildNewScoreXml(template, { fifths: options?.fifths, beats: options?.beats, beatType: options?.beatType, measures: options?.measures });
     const report = await call({ op: 'parse_musicxml_report', xml });
     await call({ op: 'load_parsed' });
-    const svg = await renderOpenedScore(call);
+    const svg = await renderOpenedScore(call, report.score);
     documentHandle = null;
     return { score: report.score, report, svg };
   };

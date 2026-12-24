@@ -73,6 +73,14 @@ function currentRenderOptions() {
   const available = scorePaper?.clientWidth ? scorePaper.clientWidth - 32 : 900;
   return window.AcordeRenderPolicy.options(available, layoutDensity);
 }
+// The size the editor will draw `score` at once it is on screen. Switching the
+// view for it resizes the paper, which must not redraw the score still shown.
+function openedRenderOptions(score) {
+  wantsPageView(score);
+  const options = currentRenderOptions();
+  viewportRenderWidth = options.width;
+  return options;
+}
 async function renderCurrentScore() {
   const pages = await renderPageView();
   if (pages) return pages;
@@ -241,8 +249,12 @@ function commitRenderedScore(svg) {
     $('score').replaceChildren();
     return renderAndUpdateCurrentScore();
   }
+  const shown = renderCoordinator.commit(svg, updateRenderedScore);
   viewportRenderWidth = currentRenderOptions().width;
-  return renderCoordinator.commit(svg, updateRenderedScore);
+  // Drawn before the score was on screen, which can change the room it has.
+  const drawn = Number($('score').querySelector(':scope > svg')?.getAttribute('width'));
+  if (drawn !== viewportRenderWidth) return renderAndUpdateCurrentScore();
+  return shown;
 }
 async function renderAndUpdateCurrentScore() {
   return renderCoordinator.render(renderCurrentScore, updateRenderedScore);
