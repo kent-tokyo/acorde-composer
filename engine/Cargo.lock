@@ -20,7 +20,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-core"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -30,7 +30,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-io"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "acorde-core",
  "flate2",
@@ -44,7 +44,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-layout"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "acorde-core",
  "serde",
@@ -53,7 +53,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-pdf"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "acorde-core",
  "acorde-layout",
@@ -66,7 +66,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-render-svg"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "acorde-core",
  "acorde-layout",
@@ -78,7 +78,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-soundfont"
-version = "3.4.0"
+version = "3.5.0"
 dependencies = [
  "acorde-core",
  "lewton",
@@ -794,9 +794,9 @@ dependencies = [
 
 [[package]]
 name = "quick-xml"
-version = "0.42.0"
+version = "0.43.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
 dependencies = [
  "memchr",
 ]

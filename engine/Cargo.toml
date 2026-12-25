@@ -5,14 +5,14 @@ edition = "2024"
 publish = false
 
 [dependencies]
-acorde-core = { version = "=3.4.0", path = "../acorde/crates/core", features = ["unstable-arrangement"] }
-acorde-io = { version = "=3.4.0", path = "../acorde/crates/io", default-features = false, features = ["musicxml", "midi", "abc"] }
-acorde-layout = { version = "=3.4.0", path = "../acorde/crates/layout" }
-acorde-pdf = { version = "=3.4.0", path = "../acorde/crates/pdf", features = ["measured-print"] }
-acorde-render-svg = { version = "=3.4.0", path = "../acorde/crates/render-svg", features = ["font-metrics"] }
+acorde-core = { version = "=3.5.0", path = "../acorde/crates/core", features = ["unstable-arrangement"] }
+acorde-io = { version = "=3.5.0", path = "../acorde/crates/io", default-features = false, features = ["musicxml", "midi", "abc"] }
+acorde-layout = { version = "=3.5.0", path = "../acorde/crates/layout" }
+acorde-pdf = { version = "=3.5.0", path = "../acorde/crates/pdf", features = ["measured-print"] }
+acorde-render-svg = { version = "=3.5.0", path = "../acorde/crates/render-svg", features = ["font-metrics"] }
 base64 = "0.22"
 harumi = "1.31"
-acorde-soundfont = { version = "=3.4.0", path = "../acorde/crates/soundfont", features = ["sf3-vorbis"] }
+acorde-soundfont = { version = "=3.5.0", path = "../acorde/crates/soundfont", features = ["sf3-vorbis"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
