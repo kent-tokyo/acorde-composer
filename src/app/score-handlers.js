@@ -29,61 +29,13 @@ function bindScoreStructureControls() {
     if (count <= 1) return;
     await attempt('小節を削除できませんでした', () => applyCommand({ type: 'delete_measure', measure_index: count - 1 }, 'DeleteMeasure'));
   });
+  // Only Cancel (and Enter, which presses it) submits this form; "Apply changes" has its own handler.
   $('score-settings-form').addEventListener('submit', async (event) => {
     event.preventDefault();
     if (event.submitter?.value === 'cancel') {
       $('score-settings').close();
       return;
     }
-    accessibilityState.reducedMotion = $('reduced-motion').checked;
-    accessibilityState.highContrast = $('high-contrast').checked;
-    saveAccessibilityPreferences();
-    if (!currentScore) return;
-    const bpm = Number($('tempo-input').value);
-    const midiChannel = Number($('midi-channel-input').value) - 1;
-    const midiProgram = Number($('midi-program-input').value) - 1;
-    const semitones = Number($('transpose-input').value);
-    const staffIndex = Number($('staff-select')?.value || 0);
-    if (
-      !Number.isInteger(bpm) ||
-      bpm < 1 ||
-      bpm > 400 ||
-      !Number.isInteger(midiChannel) ||
-      midiChannel < 0 ||
-      midiChannel > 15 ||
-      !Number.isInteger(midiProgram) ||
-      midiProgram < 0 ||
-      midiProgram > 127 ||
-      !Number.isInteger(semitones) ||
-      semitones < -48 ||
-      semitones > 48
-    )
-      return;
-    await attempt('スコア設定を変更できませんでした', async () => {
-      await applyCommand(
-        {
-          type: 'batch',
-          commands: [
-            {
-              type: 'set_metadata',
-              title: $('title-input').value.trim() || null,
-              composer: $('composer-input').value.trim() || null,
-              lyricist: $('lyricist-input').value.trim() || null,
-              copyright: $('copyright-input').value.trim() || null,
-              work_number: $('work-number-input').value.trim() || null,
-              movement_title: $('movement-title-input').value.trim() || null,
-            },
-            { type: 'set_tempo', bpm },
-            { type: 'set_midi_instrument', part_index: activePartIndex, midi_channel: midiChannel, midi_program: midiProgram },
-            { type: 'set_clef', part_index: activePartIndex, staff_index: staffIndex, clef: $('clef-select').value },
-            { type: 'set_transpose', part_index: activePartIndex, staff_index: staffIndex, semitones },
-          ],
-          label: 'UpdateScoreSettings',
-        },
-        'UpdateScoreSettings',
-      );
-      $('score-settings').close();
-    });
   });
 }
 // The hairpin tool sits next to the tie tool.

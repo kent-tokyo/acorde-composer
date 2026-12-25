@@ -1,7 +1,6 @@
 // Workspace layout, modes, themes and application menu commands.
 function syncApplicationMenuState() {
   const leftRail = document.querySelector('.left-rail');
-  const rightPanel = document.querySelector('.right-panel');
   const activeSidebar = document.querySelector('.sidebar-tabs [aria-selected="true"]')?.dataset.sidebar;
   const state = {
     hasScore: Boolean(currentScore),
@@ -294,13 +293,6 @@ async function dispatchApplicationMenuCommand(command) {
     target.click();
     return;
   }
-  const revealMetaGroup = (name) => {
-    const group = document.querySelector(`.meta-group-${name}`);
-    if (!group) return;
-    group.open = true;
-    group.scrollIntoView({ block: 'nearest' });
-    group.querySelector('summary')?.focus();
-  };
   const showSidebar = (name) => {
     const rail = document.querySelector('.left-rail');
     rail?.classList.remove('hidden');
