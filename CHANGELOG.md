@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.12.0 — 2026-12-25
+
+- Engraving in the page view and for PDF is about 15–25% faster, with identical output (cloud Linux, Node: a four-staff Brahms song from about 1.6 s to 1.3 s). The engine download is about 0.16 MB larger compressed, and it now needs WebAssembly SIMD: Safari 16.4 or later.
+
 ## 2.11.0 — 2026-12-24
 
 - Entering several notes in the page view of a dense score no longer waits for the pages to be engraved between notes: pages are engraved in a worker of their own. Five notes on a four-staff Brahms song now show about 3–3.5 s after the last key instead of 4.7–5.9 s (cloud Linux, Chromium). A single edit takes about 0.05–0.1 s longer. Opening another file while pages are engraved no longer lets the old pages or name land on it.

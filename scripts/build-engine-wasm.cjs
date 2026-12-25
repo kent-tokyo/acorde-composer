@@ -8,7 +8,9 @@ if (!fs.existsSync(path.join(root, 'acorde/crates/core/Cargo.toml'))) {
   throw new Error('An Acorde checkout is required at ./acorde (see engine/Cargo.toml path dependencies).');
 }
 const outDir = path.join(root, 'src/engine/pkg');
-const result = spawnSync('wasm-pack', ['build', path.join(root, 'engine-wasm'), '--target', 'web', '--out-dir', outDir, '--release', '--no-typescript'], { cwd: root, stdio: 'inherit' });
+// SIMD (Chrome 91, Firefox 89, Safari 16.4) speeds up engraving without changing it.
+const env = { ...process.env, RUSTFLAGS: [process.env.RUSTFLAGS, '-C target-feature=+simd128'].filter(Boolean).join(' ') };
+const result = spawnSync('wasm-pack', ['build', path.join(root, 'engine-wasm'), '--target', 'web', '--out-dir', outDir, '--release', '--no-typescript'], { cwd: root, stdio: 'inherit', env });
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 fs.rmSync(path.join(outDir, '.gitignore'), { force: true });

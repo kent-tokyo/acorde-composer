@@ -17,6 +17,19 @@ opt-level = "s"
 lto = true
 codegen-units = 1
 
+# Engraving is what a person waits for, so the crates it spends its time in are
+# built for speed; the rest stays small to download.
+[profile.release.package.acorde-core]
+opt-level = 3
+[profile.release.package.acorde-layout]
+opt-level = 3
+[profile.release.package.acorde-render-svg]
+opt-level = 3
+[profile.release.package.roxmltree]
+opt-level = 3
+[profile.release.package.ttf-parser]
+opt-level = 3
+
 [package.metadata.wasm-pack.profile.release]
 # Same flags as acorde-wasm; inlining single callers costs memory at run time.
 wasm-opt = ["-Oz", "--one-caller-inline-max-function-size=0"]
