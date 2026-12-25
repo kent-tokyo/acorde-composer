@@ -1,9 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
-const readline = require('node:readline');
 const { performance } = require('node:perf_hooks');
 const { verifiedEngineBinary } = require('./engine-identity.cjs');
+const { elapsed, startEngine, summarize } = require('./lib/engine-process.cjs');
 
 const root = path.resolve(__dirname, '..');
 const inputPath = path.resolve(process.argv[2] || path.join(root, 'qa/fixtures/multivoice-ui.musicxml'));
@@ -12,36 +11,7 @@ if (!Number.isInteger(requestedIterations) || requestedIterations < 3 || request
 const iterations = requestedIterations;
 const xml = fs.readFileSync(inputPath, 'utf8');
 const { binary: command, identity } = verifiedEngineBinary({ root });
-const args = [];
-const child = spawn(command, args, { cwd: root, stdio: ['pipe', 'pipe', 'inherit'] });
-const pending = [];
-const failPending = (message) => {
-  while (pending.length) pending.shift().reject(new Error(message));
-};
-const output = readline.createInterface({ input: child.stdout });
-output.on('line', (line) => {
-  const item = pending.shift();
-  if (!item) return;
-  try {
-    const response = JSON.parse(line);
-    response.ok ? item.resolve(response.result) : item.reject(new Error(response.error || 'engine request failed'));
-  } catch (error) {
-    item.reject(error);
-  }
-});
-const call = (request) =>
-  new Promise((resolve, reject) => {
-    pending.push({ resolve, reject });
-    child.stdin.write(`${JSON.stringify(request)}\n`);
-  });
-child.on('error', (error) => failPending(`engine failed to start: ${error.message}`));
-child.on('exit', () => failPending('engine exited before completing the benchmark'));
-const percentile = (values, fraction) => values[Math.min(values.length - 1, Math.floor(values.length * fraction))];
-const elapsed = (start) => performance.now() - start;
-const summarize = (values) => {
-  const sorted = values.slice().sort((left, right) => left - right);
-  return { p50: Number(percentile(sorted, 0.5).toFixed(3)), p95: Number(percentile(sorted, 0.95).toFixed(3)), max: Number(sorted.at(-1).toFixed(3)) };
-};
+const { child, call } = startEngine({ command, cwd: root });
 
 (async () => {
   const samples = { parse: [], load: [], render: [], serialize: [] };
