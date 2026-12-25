@@ -12,7 +12,8 @@ common = [r for r in results if all(r['tools'][t]['ok'] for t in tools)]
 print(f'compared (all tools opened): {len(common)}')
 for t in tools:
     perfect = sum(1 for r in common if all(kept == total for total, kept, _ in r['tools'][t]['cmp'].values()))
-    print(f'{t}: files with every feature kept {perfect}')
+    exact = sum(1 for r in common if all(kept == total and not extra for total, kept, extra in r['tools'][t]['cmp'].values()))
+    print(f'{t}: files with every feature kept {perfect}, and nothing added {exact}')
 cats = defaultdict(lambda: defaultdict(lambda: [0, 0, 0]))
 for r in common:
     for t in tools:

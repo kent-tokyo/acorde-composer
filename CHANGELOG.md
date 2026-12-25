@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.13.0 — 2026-12-25
+
+- Saving a score no longer adds a tempo of 120 that the original file did not have, and a dynamic no longer moves into the previous bar when another part has a longer bar (acorde update).
+
 ## 2.12.0 — 2026-12-25
 
 - Engraving in the page view and for PDF is about 15–25% faster, with identical output (cloud Linux, Node: a four-staff Brahms song from about 1.6 s to 1.3 s). The engine download is about 0.16 MB larger compressed, and it now needs WebAssembly SIMD: Safari 16.4 or later.

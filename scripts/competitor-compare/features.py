@@ -1,7 +1,16 @@
 """Tool-neutral feature extraction from partwise MusicXML for round-trip comparison."""
+import os
 from collections import Counter
 from fractions import Fraction
 from lxml import etree
+
+# STRICT=1 compares positions, clefs and tempi exactly as written.
+STRICT = os.environ.get('STRICT') == '1'
+
+
+def _grid(x):
+    """Snap a source's rounded tick value (171/1024 for a triplet) to the 192nd of a quarter."""
+    return x if STRICT else Fraction(round(x * 192), 192)
 
 
 def _t(el, path, default=None):
@@ -37,6 +46,8 @@ def features(root):
         for mi, meas in enumerate(part.findall('measure')):
             pos = Fraction(0)
             last_onset = Fraction(0)
+            clefs = []
+            length = Fraction(0)
             def q(d):
                 return Fraction(int(float(d))) / divisions if d else Fraction(0)
             for el in meas:
@@ -53,9 +64,9 @@ def features(root):
                     for t in el.findall('time'):
                         cats['time'][(pi, mi, _t(t, 'beats'), _t(t, 'beat-type'))] += 1
                     for c in el.findall('clef'):
-                        cats['clef'][(pi, mi, c.get('number', '1'), _t(c, 'sign'), _t(c, 'line'), _t(c, 'clef-octave-change', '0'))] += 1
+                        clefs.append((pos, (c.get('number', '1'), _t(c, 'sign'), _t(c, 'line'), _t(c, 'clef-octave-change', '0'))))
                     st = _t(el, 'staves')
-                    if st:
+                    if st and st != '1':  # one staff is the default
                         cats['staff'][(pi, st)] += 1
                 elif tag == 'backup':
                     pos -= q(_t(el, 'duration'))
@@ -64,8 +75,8 @@ def features(root):
                 elif tag == 'note':
                     is_chord = el.find('chord') is not None
                     is_grace = el.find('grace') is not None
-                    onset = last_onset if is_chord else pos
-                    dur = Fraction(0) if is_grace else q(_t(el, 'duration'))
+                    onset = _grid(last_onset if is_chord else pos)
+                    dur = Fraction(0) if is_grace else _grid(q(_t(el, 'duration')))
                     if el.find('rest') is not None:
                         key = (pi, mi, onset, dur)
                         cats['rest'][key] += 1
@@ -112,7 +123,8 @@ def features(root):
                             cats['lyric'][pkey + (txt,)] += 1
                     if not is_chord:
                         last_onset = pos
-                        pos += dur
+                        pos += Fraction(0) if is_grace else q(_t(el, 'duration'))
+                        length = max(length, pos)
                 elif tag == 'harmony':
                     cats['harmony'][(pi, mi, _t(el, 'root/root-step'), _t(el, 'root/root-alter', '0'), _t(el, 'kind'))] += 1
                 elif tag == 'direction':
@@ -126,6 +138,8 @@ def features(root):
                         cats['tempo'][(pi, mi, round(float(snd.get('tempo'))))] += 1
                     for m in el.findall('direction-type/metronome'):
                         cats['tempo'][(pi, mi, 'metronome', _t(m, 'beat-unit'), _t(m, 'per-minute'))] += 1
+                elif tag == 'forward':
+                    pass
                 elif tag == 'barline':
                     r = el.find('repeat')
                     if r is not None:
@@ -135,6 +149,13 @@ def features(root):
                         cats['ending'][(pi, mi, e.get('number'))] += 1
                 elif tag == 'sound' and el.get('tempo'):
                     cats['tempo'][(pi, mi, round(float(el.get('tempo'))))] += 1
+            for at, clef in clefs:
+                # A clef after the last note of a bar is the next bar's clef.
+                end = not STRICT and length and at >= length and mi + 1 < len(part.findall('measure'))
+                cats['clef'][(pi, mi + 1 if end else mi) + clef] += 1
+    if not STRICT:
+        # One tempo is global: a copy in every part is the same mark.
+        cats['tempo'] = Counter(dict.fromkeys((key[1:] for key in cats['tempo']), 1))
     return cats
 
 
