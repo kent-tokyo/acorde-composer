@@ -1,7 +1,9 @@
 import init, * as acorde from './acorde-wasm/acorde_wasm.js';
 import initAnalysis, * as acordeAnalysis from './acorde-analysis-wasm/acorde_analysis_wasm.js';
 import { ARRANGEMENT_SAMPLES, localizedPreset, makeSelection } from './arrangement-data.js';
-import { withReedVoice } from './reed-voice.js';
+import { createAnalysis } from './analysis.js';
+import { ARRANGE_COPY, COPY, EDITOR_COPY, IMPORT_COPY } from './copy.js';
+import { accompanimentNotes, createPlayback } from './playback.js';
 
 const SAMPLE_ABC = `X:1\nT:Playground sketch\nM:4/4\nL:1/4\nK:C\nC D E F | G A B c |`;
 const $ = (id) => document.getElementById(id);
@@ -13,264 +15,9 @@ let selectedPreset = '';
 let savedCandidates = [];
 let adoptionCheckpoint = null;
 let adoptionRedoCheckpoint = null;
-let analysisScoreJson = '';
-let analysisData = null;
-let quartetData = [];
-let verticalData = null;
-let localKeysData = [];
 let variantSeed = 0;
-let audioBackend = null;
-let playbackTimer = null;
-let playbackFrame = null;
-let playbackGeneration = 0;
-let activePlayback = null;
 let importedScoreJson = '';
 const LANGUAGE_KEY = 'acorde-composer.language.v1';
-const COPY = {
-  en: {
-    label: 'Language',
-    hero: 'Edit a score in your browser',
-    description: 'Try the same Acorde score engine used by Composer. Import ABC, make a small edit, undo it, and export MusicXML locally.',
-    live: 'LIVE SCORE',
-    undo: 'Undo',
-    redo: 'Redo',
-    download: 'Download MusicXML',
-    import: 'Import ABC',
-    abc: 'ABC notation',
-    load: 'Load ABC into Acorde',
-    local: 'Local-first demo',
-    localDescription: 'No score data is uploaded. The browser calls the bundled acorde-wasm module directly.',
-    ready: 'Ready. Try an edit or load your own ABC notation.',
-    loaded: 'ABC parsed by acorde and loaded into the editor.',
-    exported: 'MusicXML exported locally.',
-    selected: 'Selected {address}. Use the note-input toolbar to edit the score.',
-  },
-  ja: {
-    label: '言語',
-    hero: 'ブラウザで楽譜を編集',
-    description: 'Composerと同じAcorde楽譜エンジンを試せます。ABCを読み込み、編集、取り消し、MusicXML出力までローカルで行います。',
-    live: 'ライブ譜面',
-    undo: '元に戻す',
-    redo: 'やり直す',
-    download: 'MusicXMLをダウンロード',
-    import: 'ABCを読み込む',
-    abc: 'ABC記譜',
-    load: 'AcordeにABCを読み込む',
-    local: 'ローカル完結デモ',
-    localDescription: '譜面データは送信されません。ブラウザから同梱のacorde-wasmを直接呼び出します。',
-    ready: '準備完了。編集するか、ABC記譜を読み込んでください。',
-    loaded: 'AcordeでABCを解析してエディタに読み込みました。',
-    exported: 'MusicXMLをローカルに書き出しました。',
-    selected: '{address}を選択しました。上部の音符入力ツールバーで編集できます。',
-  },
-  zh: {
-    label: '语言',
-    hero: '在浏览器中编辑乐谱',
-    description: '体验与Composer相同的Acorde乐谱引擎。导入ABC、编辑、撤销并在本地导出MusicXML。',
-    live: '实时乐谱',
-    undo: '撤销',
-    redo: '重做',
-    download: '下载MusicXML',
-    import: '导入ABC',
-    abc: 'ABC记谱',
-    load: '将ABC加载到Acorde',
-    local: '本地优先演示',
-    localDescription: '乐谱数据不会上传。浏览器直接调用内置的acorde-wasm模块。',
-    ready: '准备就绪。请尝试编辑或加载ABC记谱。',
-    loaded: '已由Acorde解析ABC并加载到编辑器。',
-    exported: 'MusicXML已在本地导出。',
-    selected: '已选择{address}。请使用上方音符输入工具栏编辑乐谱。',
-  },
-};
-const EDITOR_COPY = {
-  en: {
-    entry: 'Note entry',
-    entryDescription: 'Choose a pitch and duration, then append it to the last measure.',
-    pitch: 'Pitch',
-    duration: 'Duration',
-    addNote: 'Add note',
-    addRest: 'Add rest',
-    addMeasure: 'Add measure',
-    score: 'Score settings',
-    tempo: 'Tempo (BPM)',
-    applyTempo: 'Apply tempo',
-    reset: 'Reset sample score',
-    addedNote: 'Added a {pitch} {duration} note.',
-    addedRest: 'Added a {duration} rest.',
-    addedMeasure: 'Added a measure.',
-    tempoChanged: 'Tempo set to {tempo} BPM.',
-    resetDone: 'Reset the sample score.',
-    eighth: 'Eighth',
-    quarter: 'Quarter',
-    half: 'Half',
-    whole: 'Whole',
-  },
-  ja: {
-    entry: '音符入力',
-    entryDescription: '音高と音価を選び、最後の小節へ追加します。',
-    pitch: '音高',
-    duration: '音価',
-    addNote: '音符を追加',
-    addRest: '休符を追加',
-    addMeasure: '小節を追加',
-    score: '譜面設定',
-    tempo: 'テンポ（BPM）',
-    applyTempo: 'テンポを適用',
-    reset: 'サンプル譜面に戻す',
-    addedNote: '{pitch}の{duration}音符を追加しました。',
-    addedRest: '{duration}休符を追加しました。',
-    addedMeasure: '小節を追加しました。',
-    tempoChanged: 'テンポを{tempo} BPMに設定しました。',
-    resetDone: 'サンプル譜面に戻しました。',
-    eighth: '8分',
-    quarter: '4分',
-    half: '2分',
-    whole: '全',
-  },
-  zh: {
-    entry: '音符输入',
-    entryDescription: '选择音高和时值，然后追加到最后一个小节。',
-    pitch: '音高',
-    duration: '时值',
-    addNote: '添加音符',
-    addRest: '添加休止符',
-    addMeasure: '添加小节',
-    score: '乐谱设置',
-    tempo: '速度（BPM）',
-    applyTempo: '应用速度',
-    reset: '重置示例乐谱',
-    addedNote: '已添加{pitch}{duration}音符。',
-    addedRest: '已添加{duration}休止符。',
-    addedMeasure: '已添加小节。',
-    tempoChanged: '速度已设为{tempo} BPM。',
-    resetDone: '已重置示例乐谱。',
-    eighth: '八分',
-    quarter: '四分',
-    half: '二分',
-    whole: '全',
-  },
-};
-const ARRANGE_COPY = {
-  en: {
-    sample: 'Melody',
-    presets: 'Accompaniment',
-    chords: 'Chords, one per measure',
-    voice: 'Added melodic voice',
-    arrange: 'Try this arrangement',
-    restore: 'Return to original',
-    original: 'Play original',
-    arranged: 'Play arrangement',
-    accompaniment: 'Accompaniment only',
-    stop: 'Stop',
-    loop: 'Loop',
-    edit: 'Edit the score',
-    own: 'Try your own score',
-    file: 'Open MusicXML or ABC',
-    melody: 'Melody part',
-    hint: 'Add chords before arranging a score without harmony.',
-    none: 'None',
-    third: 'Third below',
-    sixth: 'Sixth below',
-    octave: 'Octave below',
-    samples: ['Four-beat melody', 'Three-beat melody', 'Swing melody'],
-    generated: 'Arrangement ready: {count} notes or chords added. Compare it with the original.',
-    source: 'Original score restored. Your arrangement is saved below.',
-    invalid: 'Use one chord per measure, for example C | Am | F | G.',
-    playing: 'Playing {which}.',
-    saved: 'Previous arrangements',
-  },
-  ja: {
-    sample: '旋律',
-    presets: '伴奏',
-    chords: '各小節のコード',
-    voice: '重ねる旋律',
-    arrange: 'この編曲を試す',
-    restore: '原譜に戻す',
-    original: '原曲を再生',
-    arranged: '編曲を再生',
-    accompaniment: '伴奏だけ',
-    stop: '停止',
-    loop: '繰り返す',
-    edit: '譜面を編集',
-    own: '自分の譜面を試す',
-    file: 'MusicXML または ABC を開く',
-    melody: '旋律パート',
-    hint: '和声のない譜面は、編曲前にコードを入力してください。',
-    none: 'なし',
-    third: '下に3度',
-    sixth: '下に6度',
-    octave: '下に8度',
-    samples: ['4拍子の旋律', '3拍子の旋律', 'スイングの旋律'],
-    generated: '編曲完了：音符・和音を{count}個追加しました。原曲と聴き比べてください。',
-    source: '原譜に戻しました。編曲候補は下に保存されています。',
-    invalid: '各小節にコードを1つ入力してください。例：C | Am | F | G',
-    playing: '{which}を再生中。',
-    saved: '以前の編曲候補',
-  },
-  zh: {
-    sample: '旋律',
-    presets: '伴奏',
-    chords: '每小节和弦',
-    voice: '附加旋律',
-    arrange: '试听此编曲',
-    restore: '返回原谱',
-    original: '播放原曲',
-    arranged: '播放编曲',
-    accompaniment: '仅伴奏',
-    stop: '停止',
-    loop: '循环',
-    edit: '编辑乐谱',
-    own: '试用自己的乐谱',
-    file: '打开 MusicXML 或 ABC',
-    melody: '旋律声部',
-    hint: '没有和声的乐谱请先填写和弦。',
-    none: '无',
-    third: '下方三度',
-    sixth: '下方六度',
-    octave: '下方八度',
-    samples: ['四拍旋律', '三拍旋律', '摇摆旋律'],
-    generated: '编曲完成：新增 {count} 个音符或和弦。请与原曲比较。',
-    source: '已返回原谱。编曲候选保存在下方。',
-    invalid: '请为每小节输入一个和弦，例如 C | Am | F | G。',
-    playing: '正在播放{which}。',
-    saved: '之前的编曲',
-  },
-};
-const IMPORT_COPY = {
-  en: {
-    full: 'Full original score',
-    part: 'Part',
-    staff: 'staff',
-    voice: 'voice',
-    choose: 'Select one melody voice and review one chord per measure.',
-    empty: 'No melodic notes were found in this score.',
-    chosen: 'Melody selected. Review the chord progression before arranging.',
-    restored: 'Original score restored. Select a melody to arrange.',
-    loaded: '{file} loaded. Review the chords before arranging.',
-  },
-  ja: {
-    full: '読み込んだ原譜全体',
-    part: 'パート',
-    staff: '段',
-    voice: '声部',
-    choose: '旋律の声部を1つ選び、各小節のコードを確認してください。',
-    empty: '旋律の音符が見つかりませんでした。',
-    chosen: '旋律を選びました。編曲前にコード進行を確認してください。',
-    restored: '原譜全体に戻しました。編曲する旋律を選んでください。',
-    loaded: '{file} を読み込みました。編曲前にコードを確認してください。',
-  },
-  zh: {
-    full: '导入的完整原谱',
-    part: '声部',
-    staff: '谱表',
-    voice: '声部',
-    choose: '请选择一个旋律声部并检查每小节的和弦。',
-    empty: '此乐谱中没有找到旋律音符。',
-    chosen: '已选择旋律，请在编曲前检查和弦。',
-    restored: '已返回完整原谱，请选择要编曲的旋律。',
-    loaded: '已导入 {file}，请在编曲前检查和弦。',
-  },
-};
 let language = 'en';
 try {
   language = COPY[localStorage.getItem(LANGUAGE_KEY)] ? localStorage.getItem(LANGUAGE_KEY) : 'en';
@@ -279,6 +26,19 @@ try {
 }
 const requestedLanguage = new URLSearchParams(location.search).get('lang');
 if (COPY[requestedLanguage]) language = requestedLanguage;
+const analysis = createAnalysis({ acorde, acordeAnalysis, $, language: () => language, setStatus });
+const playback = createPlayback({
+  acorde,
+  $,
+  language: () => language,
+  setStatus,
+  current: () => ({
+    source: sourceScoreJson,
+    candidateScoreJson,
+    candidate: savedCandidates.find((item) => item.scoreJson === candidateScoreJson),
+  }),
+  arrange: arrangeScore,
+});
 function applyLanguage(next = language) {
   language = COPY[next] ? next : 'en';
   const copy = COPY[language];
@@ -340,7 +100,7 @@ function applyLanguage(next = language) {
   [...$('analysis-category').options].forEach((option, index) => {
     option.textContent = analysisLabels[index];
   });
-  if (analysisData) renderAnalysisResults();
+  analysis.refresh();
   text('legend-source-label', { en: 'Original notes', ja: '原曲の音符', zh: '原曲音符' }[language]);
   text('legend-added-label', { en: 'Notes added by Acorde', ja: 'Acordeが追加した音符', zh: 'Acorde添加的音符' }[language]);
   const showcase = {
@@ -431,19 +191,14 @@ function refreshScore({ clearCandidates = false, keepRedo = false } = {}) {
   scoreJson = engine.get_score();
   sourceScoreJson = scoreJson;
   candidateScoreJson = '';
-  analysisScoreJson = '';
-  analysisData = null;
-  quartetData = [];
-  verticalData = null;
-  localKeysData = [];
-  $('analysis-results').replaceChildren();
+  analysis.clear();
   if (clearCandidates) {
     savedCandidates = [];
     adoptionCheckpoint = null;
     $('extra-sections').replaceChildren();
   }
   if (!keepRedo) adoptionRedoCheckpoint = null;
-  stopPlayback();
+  playback.stopPlayback();
   $('restore-button').disabled = true;
   $('adopt-button').disabled = true;
   $('play-arranged-button').disabled = true;
@@ -468,14 +223,7 @@ function refreshScore({ clearCandidates = false, keepRedo = false } = {}) {
 function renderVisibleScore() {
   const visibleJson = candidateScoreJson || sourceScoreJson;
   if (!visibleJson) return;
-  if (analysisScoreJson && analysisScoreJson !== visibleJson) {
-    analysisScoreJson = '';
-    analysisData = null;
-    quartetData = [];
-    verticalData = null;
-    localKeysData = [];
-    $('analysis-results').replaceChildren();
-  }
+  analysis.clearIfStale(visibleJson);
   const score = JSON.parse(visibleJson);
   $('score-title').textContent = score.metadata?.title || 'Untitled score';
   $('score-view').replaceChildren(window.sanitizedScoreSvg(acorde.render_score_svg(visibleJson, JSON.stringify({ width: 900, interactive: true }))));
@@ -899,9 +647,8 @@ function renderCandidates() {
     if (button.disabled)
       button.title = { en: 'The score changed. Generate this arrangement again.', ja: '譜面が変わりました。編曲を作り直してください。', zh: '乐谱已更改。请重新生成编曲。' }[language];
     button.addEventListener('click', () => {
-      stopPlayback();
+      playback.stopPlayback();
       candidateScoreJson = candidate.scoreJson;
-      activePlayback = null;
       selectedPreset = candidate.preset;
       $('voice-select').value = candidate.voice;
       if (candidate.sectionStart) $('section-start').value = String(candidate.sectionStart);
@@ -921,129 +668,6 @@ function renderCandidates() {
     });
     container.append(button);
   }
-}
-
-function accompanimentNotes(candidate) {
-  return candidate.generated.filter((address) => address.part === 0 && address.staff > 0);
-}
-
-function stopPlayback() {
-  playbackGeneration += 1;
-  if (playbackTimer) clearTimeout(playbackTimer);
-  playbackTimer = null;
-  if (playbackFrame !== null) cancelAnimationFrame(playbackFrame);
-  playbackFrame = null;
-  activePlayback = null;
-  $('playback-progress').value = 0;
-  $('playback-time').textContent = '0:00';
-  $('playback-position-label').textContent = { en: 'Ready to play', ja: '再生待ち', zh: '等待播放' }[language];
-  audioBackend?.stopAll();
-  $('stop-button').disabled = true;
-  ['play-source-button', 'play-arranged-button', 'play-accompaniment-button'].forEach((id) => $(id).removeAttribute('aria-current'));
-}
-
-async function playScore(which, requestedOffset = 0) {
-  try {
-    stopPlayback();
-    const generation = playbackGeneration;
-    const candidate = savedCandidates.find((item) => item.scoreJson === candidateScoreJson);
-    if (which !== 'source' && !candidate) return;
-    const target = which === 'source' ? sourceScoreJson : candidateScoreJson;
-    let events = JSON.parse(acorde.to_playback_events_ex(target, '{}'));
-    if (which === 'accompaniment') {
-      const generated = new Set(accompanimentNotes(candidate).map((addr) => `${addr.part}:${addr.staff}:${addr.measure}:${addr.voice}:${addr.note}`));
-      events = events.filter((event) => generated.has(event.address));
-    }
-    if (!events.length) throw new Error('No playable notes in this selection.');
-    const duration = Math.max(...events.map((event) => event.time_secs + event.duration_secs)) + 0.15;
-    const offset = Math.min(Math.max(0, requestedOffset), Math.max(0, duration - 0.15));
-    events = events
-      .filter((event) => event.time_secs + event.duration_secs > offset)
-      .map((event) => ({
-        ...event,
-        time_secs: Math.max(0, event.time_secs - offset),
-        duration_secs: event.duration_secs - Math.max(0, offset - event.time_secs),
-      }));
-    audioBackend ||= new window.AcordeAudioBackend();
-    const context = await audioBackend.resume();
-    if (generation !== playbackGeneration) return;
-    let simplifiedAudio = false;
-    const scheduleParts = (prepared, timbre) => {
-      const groups = [prepared.filter((event) => event.address?.split(':')[1] === '0'), prepared.filter((event) => event.address?.split(':')[1] !== '0')];
-      groups.forEach((group, index) => {
-        if (group.length)
-          audioBackend.schedule(
-            group,
-            context.currentTime + 0.05,
-            { timbre, volume: Number($(index === 0 ? 'melody-volume' : 'accompaniment-volume').value) / 100 },
-            index === 0 ? 'melody' : 'accompaniment',
-          );
-      });
-    };
-    try {
-      scheduleParts(withReedVoice(events));
-    } catch {
-      audioBackend.stopAll();
-      scheduleParts(events, 'triangle');
-      simplifiedAudio = true;
-    }
-    $('stop-button').disabled = false;
-    $(`play-${which === 'source' ? 'source' : which === 'arranged' ? 'arranged' : 'accompaniment'}-button`).setAttribute('aria-current', 'true');
-    const startedAt = performance.now() - offset * 1000;
-    activePlayback = { which, startedAt, duration };
-    const label = {
-      en: { source: 'Original', arranged: 'Arrangement', accompaniment: 'Accompaniment' },
-      ja: { source: '原曲', arranged: '編曲', accompaniment: '伴奏' },
-      zh: { source: '原曲', arranged: '编曲', accompaniment: '伴奏' },
-    }[language][which];
-    $('playback-position-label').textContent = label;
-    const updatePosition = () => {
-      if (generation !== playbackGeneration) return;
-      const elapsed = Math.min(duration, (performance.now() - startedAt) / 1000);
-      $('playback-progress').value = Math.round((100 * elapsed) / duration);
-      $('playback-time').textContent = `${Math.floor(elapsed / 60)}:${String(Math.floor(elapsed % 60)).padStart(2, '0')}`;
-      if (elapsed < duration) playbackFrame = requestAnimationFrame(updatePosition);
-    };
-    playbackFrame = requestAnimationFrame(updatePosition);
-    const playingCopy = ARRANGE_COPY[language].playing.replace(
-      '{which}',
-      which === 'source' ? ARRANGE_COPY[language].original : which === 'arranged' ? ARRANGE_COPY[language].arranged : ARRANGE_COPY[language].accompaniment,
-    );
-    setStatus(simplifiedAudio ? `${playingCopy} ${{ en: 'Using the simple sound.', ja: '簡易音源で再生しています。', zh: '正在使用简易音源。' }[language]}` : playingCopy);
-    playbackTimer = setTimeout(
-      () => {
-        if (generation !== playbackGeneration) return;
-        if ($('loop-toggle').checked) playScore(which);
-        else stopPlayback();
-      },
-      (duration - offset) * 1000,
-    );
-    return duration - offset;
-  } catch (error) {
-    stopPlayback();
-    setStatus(String(error), true);
-  }
-}
-
-function switchPlayback(which) {
-  const offset = activePlayback && activePlayback.which !== which ? Math.max(0, (performance.now() - activePlayback.startedAt) / 1000) : 0;
-  playScore(which, offset);
-}
-
-function updatePlaybackVolume(channel) {
-  audioBackend?.setChannelControls(channel, { volume: Number($(channel === 'melody' ? 'melody-volume' : 'accompaniment-volume').value) / 100 });
-}
-
-async function compareScore() {
-  if (!candidateScoreJson) arrangeScore();
-  if (!candidateScoreJson) return;
-  const duration = await playScore('source');
-  if (!duration) return;
-  const generation = playbackGeneration;
-  clearTimeout(playbackTimer);
-  playbackTimer = setTimeout(() => {
-    if (generation === playbackGeneration) playScore('arranged');
-  }, duration * 1000);
 }
 
 function arrangementChords() {
@@ -1181,7 +805,7 @@ function arrangementFailure(diagnostics) {
 function arrangeScore() {
   try {
     if (!sourceScoreJson) return;
-    stopPlayback();
+    playback.stopPlayback();
     const selection = makeSelection(arrangementChords());
     const voice = $('voice-select').value;
     const capabilities = JSON.parse(acorde.accordion_preset_capabilities());
@@ -1282,7 +906,7 @@ function arrangeSections(shuffle = false) {
     if (!result.score) throw new Error(arrangementFailure(result.diagnostics));
     const nextScore = JSON.stringify(result.score);
     if (shuffle && savedCandidates.some((candidate) => candidate.scoreJson === nextScore)) throw new Error('No different variation was found within the search limit.');
-    stopPlayback();
+    playback.stopPlayback();
     candidateScoreJson = nextScore;
     const candidate = {
       scoreJson: nextScore,
@@ -1318,7 +942,7 @@ function arrangeSections(shuffle = false) {
 }
 
 function restoreOriginal() {
-  stopPlayback();
+  playback.stopPlayback();
   candidateScoreJson = '';
   renderVisibleScore();
   $('restore-button').disabled = true;
@@ -1326,100 +950,6 @@ function restoreOriginal() {
   $('play-arranged-button').disabled = true;
   $('play-accompaniment-button').disabled = true;
   $('arrangement-summary').textContent = ARRANGE_COPY[language].source;
-}
-
-function renderAnalysisResults() {
-  const list = $('analysis-results');
-  list.replaceChildren();
-  if (!analysisData) return;
-  const category = $('analysis-category').value;
-  const findings =
-    category === 'chords'
-      ? analysisData.chords
-      : category === 'keys'
-        ? analysisData.key_estimates
-        : category === 'cadences'
-          ? analysisData.cadence_candidates
-          : category === 'voice-leading'
-            ? quartetData
-            : category === 'sonorities'
-              ? verticalData?.sonorities?.sonorities
-              : category === 'arpeggiated'
-                ? verticalData?.arpeggiated?.sonorities
-                : category === 'vertical-cadences'
-                  ? verticalData?.cadences?.cadence_candidates
-                  : localKeysData;
-  const issues =
-    category === 'sonorities'
-      ? verticalData?.sonorities?.timeline_issues
-      : category === 'arpeggiated'
-        ? verticalData?.arpeggiated?.timeline_issues
-        : category === 'vertical-cadences'
-          ? verticalData?.cadences?.timeline_issues
-          : [];
-  for (const issue of issues || []) {
-    const message = document.createElement('p');
-    message.className = 'analysis-issue';
-    message.textContent = `${issue.kind} · ${issue.measure + 1} · part ${issue.part + 1}`;
-    list.append(message);
-  }
-  if (!findings?.length && !issues?.length) {
-    const message = document.createElement('p');
-    message.textContent = {
-      en: 'No result in this category. Check the score and voice selection.',
-      ja: 'この項目の結果はありません。譜面と声部の選択を確認してください。',
-      zh: '此类别暂无结果。请检查乐谱和声部选择。',
-    }[language];
-    list.append(message);
-    return;
-  }
-  (findings || []).slice(0, 40).forEach((item, index) => {
-    const finding = item.label || item;
-    const button = document.createElement('button');
-    button.type = 'button';
-    const measure = item.measure ?? finding.address?.measure ?? finding.evidence?.[0]?.measure ?? finding.from?.measure;
-    const location = Number.isInteger(measure) ? `${measure + 1}. ` : '';
-    const label =
-      finding.name ||
-      finding.kind ||
-      (finding.key ? `${finding.key.mode} · ${finding.key.fifths} fifths` : null) ||
-      (finding.parallel_fifth ? 'Parallel fifth' : finding.parallel_octave ? 'Parallel octave' : finding.rule_id || 'Finding');
-    button.textContent = `${index + 1}. ${location}${label}`;
-    button.title = finding.rule_id || '';
-    button.addEventListener('click', () => {
-      $('score-view')
-        .querySelectorAll('.analysis-evidence,.analysis-measure')
-        .forEach((note) => note.classList.remove('analysis-evidence', 'analysis-measure'));
-      const evidence = finding.evidence || [];
-      for (const address of evidence) {
-        const key = `${address.part}:${address.staff}:${address.measure}:${address.voice}:${address.note}`;
-        $('score-view')
-          .querySelectorAll('[data-acorde-kind="note"]')
-          .forEach((note) => {
-            if (note.dataset.noteAddr === key) note.classList.add('analysis-evidence');
-          });
-      }
-      if (!evidence.length && Number.isInteger(measure)) $('score-view').querySelector(`[data-acorde-kind="measure"][data-measure="${measure}"]`)?.classList.add('analysis-measure');
-      $('score-view').querySelector('.analysis-evidence,.analysis-measure')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      setStatus(`${button.textContent} · ${finding.rule_id || ''}`);
-    });
-    list.append(button);
-  });
-}
-
-function analyzeVisibleScore() {
-  try {
-    const visible = candidateScoreJson || sourceScoreJson;
-    if (!visible) return;
-    analysisData = JSON.parse(acorde.analyze_score(visible));
-    quartetData = JSON.parse(acorde.analyze_voice_leading_quartets(visible)).quartets;
-    verticalData = JSON.parse(acordeAnalysis.analyze_vertical(visible));
-    localKeysData = JSON.parse(acordeAnalysis.analyze_local_keys(visible, 2));
-    analysisScoreJson = visible;
-    renderAnalysisResults();
-  } catch (error) {
-    setStatus(`Could not analyze score: ${error}`, true);
-  }
 }
 
 function adoptCandidate() {
@@ -1643,8 +1173,8 @@ $('project-file').addEventListener('change', loadProject);
 $('sample-select').addEventListener('change', loadSample);
 $('arrange-button').addEventListener('click', arrangeScore);
 $('adopt-button').addEventListener('click', adoptCandidate);
-$('analyze-button').addEventListener('click', analyzeVisibleScore);
-$('analysis-category').addEventListener('change', renderAnalysisResults);
+$('analyze-button').addEventListener('click', () => analysis.analyze(candidateScoreJson || sourceScoreJson));
+$('analysis-category').addEventListener('change', analysis.render);
 $('section-arrange-button').addEventListener('click', () => arrangeSections(false));
 $('section-variant-button').addEventListener('click', () => arrangeSections(true));
 $('add-section-button').addEventListener('click', () => addExtraSection());
@@ -1653,28 +1183,25 @@ $('section-preset').addEventListener('change', renderSectionStrip);
 $('extra-sections').addEventListener('input', renderSectionStrip);
 $('extra-sections').addEventListener('change', renderSectionStrip);
 $('restore-button').addEventListener('click', restoreOriginal);
-$('play-source-button').addEventListener('click', () => switchPlayback('source'));
-$('compare-button').addEventListener('click', compareScore);
+$('play-source-button').addEventListener('click', () => playback.switchPlayback('source'));
+$('compare-button').addEventListener('click', playback.compareScore);
 document.querySelectorAll('.showcase-card').forEach((card) =>
   card.addEventListener('click', async () => {
     $('sample-select').value = card.dataset.showcase;
     loadSample();
     if (card.dataset.showcase === 'harmony') $('voice-select').value = 'third-below';
     arrangeScore();
-    if (candidateScoreJson) await compareScore();
+    if (candidateScoreJson) await playback.compareScore();
   }),
 );
-$('play-arranged-button').addEventListener('click', () => switchPlayback('arranged'));
-$('play-accompaniment-button').addEventListener('click', () => switchPlayback('accompaniment'));
-$('melody-volume').addEventListener('input', () => updatePlaybackVolume('melody'));
-$('accompaniment-volume').addEventListener('input', () => updatePlaybackVolume('accompaniment'));
-$('stop-button').addEventListener('click', stopPlayback);
+$('play-arranged-button').addEventListener('click', () => playback.switchPlayback('arranged'));
+$('play-accompaniment-button').addEventListener('click', () => playback.switchPlayback('accompaniment'));
+$('melody-volume').addEventListener('input', () => playback.updatePlaybackVolume('melody'));
+$('accompaniment-volume').addEventListener('input', () => playback.updatePlaybackVolume('accompaniment'));
+$('stop-button').addEventListener('click', playback.stopPlayback);
 $('score-file').addEventListener('change', loadFile);
 $('melody-select').addEventListener('change', selectMelody);
-window.addEventListener('pagehide', () => {
-  stopPlayback();
-  audioBackend?.dispose();
-});
+window.addEventListener('pagehide', () => playback.dispose());
 $('undo-button').addEventListener('click', undoEdit);
 $('redo-button').addEventListener('click', redoEdit);
 $('language-select').addEventListener('change', (event) => {
