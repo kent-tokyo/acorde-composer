@@ -202,12 +202,19 @@ function bindArticulationControl() {
     $('articulation-select').append(new Option(label, value));
   });
   $('articulation-select').addEventListener('change', async () => {
-    if (!currentScore || !selectedAddress || !$('articulation-select').value) return;
+    const range = rangeTarget();
+    if (!currentScore || (!range && !selectedAddress) || !$('articulation-select').value) return;
     const address = selectedAddress;
     let articulation = $('articulation-select').value;
     try {
       articulation = JSON.parse(articulation);
     } catch {}
+    if (range) {
+      const commands = window.AcordeNoteEntry.toggleRangeArticulation(currentScore, range.part, range.staff, range.from, range.to, articulation);
+      if (commands.length) await applyCommandsInBatches(commands, 'ToggleRangeArticulation');
+      $('articulation-select').value = '';
+      return;
+    }
     try {
       await applyCommand({ type: 'toggle_articulation', ...noteTarget(address), articulation }, 'ToggleArticulation');
     } catch (error) {

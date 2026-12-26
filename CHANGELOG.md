@@ -4,6 +4,11 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.17.0 — 2026-12-26
+
+- Copying a chord pastes every note of it, and transposing a selected chord moves all of them.
+- With bars selected (Shift+click or Select All), transposing (key signatures included), Delete (the bars become rests) and the articulation list apply to the whole range. Each is one undo step.
+- Edit > Repeat Selection writes a copy of the selected bars right after them.
 ## 2.16.0 — 2026-12-26
 
 - MusicXML saved as UTF-16 (for example by Sibelius), or declaring a single-byte or Japanese encoding, now opens. Before, only UTF-8 files could be read.

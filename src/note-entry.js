@@ -110,6 +110,7 @@
         { type: 'delete_note', note_id: member.id, ...address },
         { type: 'add_note', ...address, position: index, pitch, duration: entry.duration, dot_count: entry.dot_count, is_rest: !pitch, tuplet: member.tuplet },
       ];
+      for (const extra of (pitch && entry.chord) || []) commands.push({ type: 'add_pitch', ...address, note_index: index, pitch: extra });
       return Object.assign(commands, { cursor: { measure, note: index } });
     }
     // A new tuplet takes the time of `normal_notes` plain values.
@@ -161,6 +162,7 @@
           is_rest: !piece.note,
           ...(piece.tuplet ? { tuplet: piece.tuplet } : {}),
         });
+        for (const extra of (piece.note && entry.chord) || []) edits.push({ type: 'add_pitch', ...address, note_index: position, pitch: extra });
         position += 1;
       }
       left -= here;
@@ -232,5 +234,49 @@
     return { type: 'paste_voice', part_index: address.part, staff_index: address.staff, measure_index: address.measure, voice_index: address.voice, notes };
   }
 
-  return { contextAt, pitchAt, lengths, plan, insertionIndex, nearestOctave, copyRange, pasteRange, repitch };
+  // The bars `from`..`to` of one staff with their content replaced by rests.
+  function clearRange(score, part, staff, from, to, noteBeats, newId) {
+    const bars = copyRange(score, part, staff, from, to);
+    const voices = Math.max(1, ...bars.map((bar) => bar.voices.length));
+    const rest = ({ duration, dot_count }) => ({ id: newId(), is_rest: true, pitches: [], duration, dot_count, tie_start: false, tie_end: false, beam: 'None', articulations: [] });
+    // A pickup or irregular bar holds what its first voice holds now.
+    const held = (bar) => (bar.voices[0] || []).reduce((sum, note) => sum + noteBeats(note), 0) || bar.beats;
+    return Array.from({ length: voices }, (_, voice) => ({
+      type: 'paste_range',
+      part_index: part,
+      staff_index: staff,
+      voice_index: voice,
+      target_measure: from,
+      measures: bars.map((bar) => (voice ? [] : lengths(held(bar)).map(rest))),
+    }));
+  }
+
+  /**
+   * Adds the articulation to every note of the bars `from`..`to` of one staff,
+   * or removes it when all of them have it already. Rests are left alone.
+   */
+  function toggleRangeArticulation(score, part, staff, from, to, articulation) {
+    const bars = copyRange(score, part, staff, from, to);
+    const key = JSON.stringify(articulation);
+    const has = (note) => (note.articulations || []).some((item) => JSON.stringify(item) === key);
+    const notes = bars.flatMap((bar) => bar.voices.flat()).filter((note) => !note.is_rest);
+    if (!notes.length) return [];
+    const remove = notes.every(has);
+    const change = (note) => {
+      if (note.is_rest || (!remove && has(note))) return note;
+      const others = (note.articulations || []).filter((item) => JSON.stringify(item) !== key);
+      return { ...note, articulations: remove ? others : [...others, articulation] };
+    };
+    const voices = Math.max(...bars.map((bar) => bar.voices.length));
+    return Array.from({ length: voices }, (_, voice) => ({
+      type: 'paste_range',
+      part_index: part,
+      staff_index: staff,
+      voice_index: voice,
+      target_measure: from,
+      measures: bars.map((bar) => (bar.voices[voice] || []).map(change)),
+    }));
+  }
+
+  return { contextAt, pitchAt, lengths, plan, insertionIndex, nearestOctave, copyRange, pasteRange, repitch, clearRange, toggleRangeArticulation };
 });

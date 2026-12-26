@@ -4,7 +4,7 @@ function syncApplicationMenuState() {
   const activeSidebar = document.querySelector('.sidebar-tabs [aria-selected="true"]')?.dataset.sidebar;
   const state = {
     hasScore: Boolean(currentScore),
-    hasSelection: Boolean(currentScore && selectedAddress),
+    hasSelection: Boolean(currentScore && (selectedAddress || selectedRange)),
     canUndo: history.past.length > 0,
     canRedo: history.future.length > 0,
     palettesVisible: !leftRail || (!leftRail.classList.contains('hidden') && !$('sidebar-palettes')?.classList.contains('hidden')),
@@ -325,6 +325,7 @@ async function dispatchApplicationMenuCommand(command) {
     copy: () => copySelected(),
     paste: () => pasteNote(),
     delete: () => deleteSelected(),
+    'repeat-selection': () => repeatSelection(),
     'select-all': () => selectAllMeasures(),
     'select-section': () => selectCurrentSection(),
     'find-go-to': () => findOrGoToMeasure(),
