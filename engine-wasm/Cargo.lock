@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-core"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -38,7 +38,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-io"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "acorde-core",
  "flate2",
@@ -52,7 +52,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-layout"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "acorde-core",
  "serde",
@@ -61,7 +61,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-pdf"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "acorde-core",
  "acorde-layout",
@@ -74,7 +74,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-render-svg"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "acorde-core",
  "acorde-layout",
@@ -86,7 +86,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-soundfont"
-version = "3.5.0"
+version = "3.6.0"
 dependencies = [
  "acorde-core",
  "lewton",
@@ -499,17 +499,20 @@ dependencies = [
 
 [[package]]
 name = "harumi"
-version = "1.33.1"
+version = "1.36.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ac3d4a95ad2f33759a23f22159f835f5a053d9c5a0e48628917e1628714966ba"
+checksum = "1ef074e9e16a1a5b29811ba77eb7b8973c07c9e3b77d1be5936da2641a0e1000"
 dependencies = [
  "aes",
  "encoding_rs",
+ "flate2",
  "getrandom",
  "lopdf",
  "miniz_oxide",
+ "rayon",
  "roxmltree 0.20.0",
  "skrifa",
+ "unicode-normalization",
 ]
 
 [[package]]
