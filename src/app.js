@@ -60,7 +60,7 @@ const PRINT_SETTINGS_KEY = 'acorde-composer.print-settings.v1';
 const LAYOUT_DENSITY_KEY = 'acorde-composer.layout-density.v1';
 const LANGUAGE_KEY = 'acorde-composer.language.v1';
 // The acorde release the engine is built from.
-const ENGINE_VERSION = '3.5.0';
+const ENGINE_VERSION = '3.6.0';
 const TUPLET_MENU_PRESETS = Object.freeze({ 2: '2:3', 3: '3:2', 4: '4:3', 5: '5:4', 6: '6:4', 7: '7:4', 8: '8:6', 9: '9:8' });
 const WORKSPACE_KEY = 'acorde-composer.workspace.v1';
 const CUSTOM_WORKSPACES_KEY = 'acorde-composer.custom-workspaces.v1';

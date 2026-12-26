@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.14.0 — 2026-12-26
+
+- Acorde 3.6.0: saving keeps a hairpin that starts between two notes, and a hairpin over a full-measure rest no longer moves. Saving no longer adds tuplet marks to hidden gap rests.
+- The saved-notation check no longer warns about a dynamic or hairpin that is written in another bar at the same moment.
+
 ## 2.13.0 — 2026-12-25
 
 - Saving a score no longer adds a tempo of 120 that the original file did not have, and a dynamic no longer moves into the previous bar when another part has a longer bar (acorde update).
