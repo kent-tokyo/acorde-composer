@@ -119,11 +119,29 @@
           const level = Math.max(0.03, item.velocity / 1270) * reedScale;
           const when = start + item.time_secs;
           const end = when + Math.max(0.04, item.duration_secs);
+          // Where a hairpin has taken the level by the end of the note.
+          const lastLevel = item.end_velocity ? Math.max(0.03, item.end_velocity / 1270) * reedScale : level;
           if (shaped) {
             const attacked = Math.min(when + shaped.attack, when + (end - when) / 2);
             gain.gain.setValueAtTime(0.001, when);
             gain.gain.linearRampToValueAtTime(level, attacked);
-            if (shaped.sustain) gain.gain.setValueAtTime(level, Math.max(attacked, end - 0.06));
+            if (shaped.sustain) {
+              const release = Math.max(attacked, end - 0.06);
+              let from = attacked;
+              const at = (time) => level + ((lastLevel - level) * (time - attacked)) / Math.max(0.001, release - attacked);
+              // The bellows stop for a moment where they turn round.
+              for (const turn of item.turns || []) {
+                const time = when + turn;
+                if (time - 0.03 <= from || time + 0.05 >= release) continue;
+                gain.gain.linearRampToValueAtTime(at(time - 0.03), time - 0.03);
+                gain.gain.linearRampToValueAtTime(at(time) * 0.25, time);
+                gain.gain.linearRampToValueAtTime(at(time + 0.05), time + 0.05);
+                from = time + 0.05;
+              }
+              // Held at the same level, or ramped to where the hairpin has got.
+              if (lastLevel === level && from === attacked) gain.gain.setValueAtTime(level, release);
+              else gain.gain.linearRampToValueAtTime(lastLevel, release);
+            }
           } else gain.gain.setValueAtTime(level, when);
           gain.gain.exponentialRampToValueAtTime(0.001, end);
           oscillator.connect(gain).connect(output);
