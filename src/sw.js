@@ -11,8 +11,16 @@ self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' })))));
 });
 
+// Taking over hands this build's files to every open page, so it waits until
+// the asking tab is the only one (formal/tla/Update.tla).
 self.addEventListener('message', (event) => {
-  if (event.data === 'skip-waiting') self.skipWaiting();
+  if (event.data !== 'skip-waiting') return;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      if (windows.length > 1) event.source?.postMessage('update-blocked');
+      else return self.skipWaiting();
+    }),
+  );
 });
 
 self.addEventListener('activate', (event) => {

@@ -56,6 +56,21 @@ const appDir = path.resolve(__dirname, '..', '_site/app');
       return Boolean(registration.waiting);
     });
     assert.ok(state, 'the new version waits instead of taking over');
+
+    // With a second tab open, asking to update is refused.
+    const second = await context.newPage();
+    await second.goto(`${base}/index.html`);
+    const answer = await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const reply = new Promise((resolve) => {
+        navigator.serviceWorker.onmessage = (event) => resolve(event.data);
+        setTimeout(() => resolve('none'), 10_000);
+      });
+      registration.waiting.postMessage('skip-waiting');
+      return { reply: await reply, waiting: Boolean(registration.waiting) };
+    });
+    assert.deepEqual(answer, { reply: 'update-blocked', waiting: true });
+    await second.close();
     assert.deepEqual(errors, []);
     console.log('offline E2E passed');
   } finally {

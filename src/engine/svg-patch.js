@@ -60,9 +60,9 @@ export function diffChildren(previous, next) {
  * Turns each rendering into `{ revision, svg, count }` or, when `base` names
  * the rendering before, `{ revision, base, head, ops }`.
  */
-export function createPatcher() {
+export function createPatcher(firstRevision = 0) {
   let last = null;
-  let revision = 0;
+  let revision = firstRevision;
   return function patch(svg, base) {
     const parts = splitScore(svg);
     revision += 1;

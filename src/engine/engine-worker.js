@@ -4,7 +4,9 @@
 import init, { ComposerEngine } from './pkg/acorde_composer_engine_wasm.js';
 import { createPatcher } from './svg-patch.js';
 
-const patch = createPatcher();
+// A worker that replaces this one must not reuse its revisions, or its changes
+// could be applied to a drawing they were not made from (formal/tla/Engine.tla).
+const patch = createPatcher(Date.now());
 
 let engine = null;
 const ready = init().then(() => {
