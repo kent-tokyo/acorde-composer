@@ -133,6 +133,27 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await arranged.waitForFunction(() => document.querySelector('#practice-button').textContent === '練習 70%', null, { timeout: 30_000 });
     await arranged.evaluate(() => document.querySelector('#practice-button').click());
     await arranged.waitForFunction(() => !document.querySelector('#play-button').classList.contains('playing'));
+    // A graded pass: the keyboard is listened to, not typed with, and a pass
+    // that falls short is played again at the same speed.
+    await arranged.evaluate(() => {
+      const keyboard = { id: 'fake', name: 'Fake keyboard', state: 'connected' };
+      navigator.requestMIDIAccess = async () => ({ inputs: new Map([['fake', keyboard]]) });
+      window.fakeKeyboard = keyboard;
+    });
+    await arranged.evaluate(() => document.querySelector('#midi-input-button').click());
+    await arranged.locator('#practice-settings-button').click();
+    await arranged.locator('#practice-grade').selectOption('both');
+    await arranged.locator('#practice-apply').click();
+    const written = await arranged.locator('#score svg [data-acorde-kind="note"]').count();
+    await arranged.evaluate(() => document.querySelector('#practice-button').click());
+    await arranged.waitForFunction(() => document.querySelector('#practice-button').textContent === '練習 60%');
+    await arranged.evaluate(() => window.fakeKeyboard.onmidimessage({ data: [0x90, 1, 100], timeStamp: performance.now() }));
+    await arranged.waitForFunction(() => document.querySelector('#practice-result').textContent.includes('正確さ 0%'), null, { timeout: 30_000 });
+    assert.match(await arranged.locator('#practice-result').textContent(), /余分 1）/);
+    assert.equal(await arranged.locator('#practice-button').textContent(), '練習 60%');
+    assert.equal(await arranged.locator('#score svg [data-acorde-kind="note"]').count(), written);
+    await arranged.evaluate(() => document.querySelector('#practice-button').click());
+    await arranged.waitForFunction(() => !document.querySelector('#play-button').classList.contains('playing'));
     // Settings and history survive a reload.
     await arranged.locator('#practice-settings-button').click();
     assert.match(await arranged.locator('#practice-history li').first().textContent(), /最高60%/);
