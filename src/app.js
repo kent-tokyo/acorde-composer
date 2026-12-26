@@ -363,7 +363,7 @@ const arrangeDialog = window.AcordeArrange.install({
     const events = await window.acorde.playbackEvents(score, { bpm: Number($('bpm-select').value) || null });
     // The accompaniment preview sounds like the part it is written for.
     audioBackend.schedule(
-      events.filter((item) => !item.is_metronome),
+      window.AcordeAccordion.voiced(score, events.filter((item) => !item.is_metronome), window.AcordeScoreEditing.noteBeats),
       context.currentTime + 0.1,
       { program: score.parts?.[0]?.midi_program },
     );
