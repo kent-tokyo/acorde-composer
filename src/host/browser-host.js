@@ -26,11 +26,10 @@ const { inspectOmrInputWithHeader } = require('../../lib/omr-input.cjs');
 const { serializeSupportBundle } = require('../../lib/support-bundle.cjs');
 const { buildApplicationMenuTemplate, normalizeMenuLanguage } = require('../../lib/application-menu.cjs');
 const { buildScoreContextMenuTemplate } = require('../../lib/score-context-menu.cjs');
+const { withFonts } = require('../../lib/pdf-fonts.cjs');
 const { normalizeShortcutOverrides } = require('../command-registry.js');
 
 const PDF_FILTERS = [{ name: 'PDF', extensions: ['pdf'], mime: 'application/pdf' }];
-// Embedded in exported PDFs: Latin text first, Japanese as the fallback.
-const PDF_FONTS = ['NotoSans-Regular.ttf', 'NotoSansJP-Regular.ttf'];
 const SCORE_FILTERS = [{ name: 'Music score', extensions: ['musicxml', 'xml', 'mxl', 'mid', 'midi', 'abc'] }];
 const MUSICXML_FILTERS = [{ name: 'MusicXML score', extensions: ['musicxml', 'xml'], mime: 'application/vnd.recordare.musicxml+xml' }];
 const ZIP_FILTERS = [{ name: 'ZIP', extensions: ['zip'], mime: 'application/zip' }];
@@ -167,21 +166,42 @@ function createHostMenu({ isMac, platform }) {
   return { renderMenu, onCommand, setLanguage, setState, showScoreMenu, mount };
 }
 
-// The fonts to embed in PDFs, fetched once and retried after a failure.
+// The fonts of print pages and PDFs, each fetched once and retried after a
+// failure. `run(data, sizes)` gets them as one buffer, the text font first.
 function createPdfFontLoader(scriptUrl) {
-  let loadedFonts = null;
-  const pdfFonts = () =>
-    (loadedFonts ||= Promise.all(
-      PDF_FONTS.map(async (name) => {
-        const response = await fetch(new URL(`../../fonts/${name}`, scriptUrl));
-        if (!response.ok) throw new Error(`could not load the PDF font ${name}`);
-        return new Uint8Array(await response.arrayBuffer());
-      }),
-    ).catch((error) => {
-      loadedFonts = null;
-      throw error;
-    }));
-  return pdfFonts;
+  const loaded = new Map();
+  const remembered = new Set();
+  const load = (name) => {
+    if (!loaded.has(name))
+      loaded.set(
+        name,
+        (async () => {
+          const response = await fetch(new URL(`../../fonts/${name}`, scriptUrl));
+          if (!response.ok) throw new Error(`could not load the PDF font ${name}`);
+          return new Uint8Array(await response.arrayBuffer());
+        })().catch((error) => {
+          loaded.delete(name);
+          throw error;
+        }),
+      );
+    return loaded.get(name);
+  };
+  return (score, run) =>
+    withFonts(
+      JSON.stringify(score),
+      async (names) => {
+        const fonts = await Promise.all(names.map(load));
+        const data = new Uint8Array(fonts.reduce((sum, font) => sum + font.length, 0));
+        let at = 0;
+        for (const font of fonts) {
+          data.set(font, at);
+          at += font.length;
+        }
+        const [first, ...fallbacks] = fonts.map((font) => font.length);
+        return run(data, { font_bytes: first, fallback_bytes: fallbacks });
+      },
+      remembered,
+    );
 }
 
 // Parses an opened file with the engine operation for its format; `bytes` is set for binary formats.
@@ -362,7 +382,7 @@ function installBrowserHost() {
   const { rememberPicked, pickedFile, soundfontBytes } = createPickedFiles();
   const menu = createHostMenu({ isMac, platform });
   const documents = createDocumentSession({ call, engine, onRecentChanged: () => void menu.renderMenu() });
-  const pdfFonts = createPdfFontLoader(scriptUrl);
+  const withPdfFonts = createPdfFontLoader(scriptUrl);
   const toBytes = (data) => (data instanceof Uint8Array ? data : Uint8Array.from(data || []));
 
   window.acorde = {
@@ -405,23 +425,18 @@ function installBrowserHost() {
       );
     },
     renderCurrentPages: async ({ pageSize = 'A4', landscape = false, margin = 0.4 } = {}) => {
-      const [font, fallback] = await pdfFonts();
-      const data = new Uint8Array(font.length + fallback.length);
-      data.set(font);
-      data.set(fallback, font.length);
       // Answered once the requests before it are, so the score includes them.
       await call({ op: 'inspect_engine' });
       const score = engine.sessionScore();
       engraver ??= createEngineClient({ workerUrl });
       await engraver.request({ op: 'load_score', score });
-      return (await engraver.request({ op: 'render_current_pages', paper: pageSize.toLowerCase(), landscape, margin_mm: margin * 25.4, font_bytes: font.length }, data)).pages;
+      return withPdfFonts(score, async (data, sizes) => {
+        const request = { op: 'render_current_pages', paper: pageSize.toLowerCase(), landscape, margin_mm: margin * 25.4, ...sizes };
+        return (await engraver.request(request, data)).pages;
+      });
     },
     savePdf: async ({ score, suggestedName, pageSize = 'A4', landscape = false, margin = 0.4 } = {}) => {
-      const [font, fallback] = await pdfFonts();
-      const data = new Uint8Array(font.length + fallback.length);
-      data.set(font);
-      data.set(fallback, font.length);
-      const result = await call({ op: 'export_pdf', score, paper: pageSize.toLowerCase(), landscape, margin_mm: margin * 25.4, font_bytes: font.length }, data);
+      const result = await withPdfFonts(score, (data, sizes) => call({ op: 'export_pdf', score, paper: pageSize.toLowerCase(), landscape, margin_mm: margin * 25.4, ...sizes }, data));
       const pdf = Uint8Array.from(atob(result.pdf_base64), (character) => character.charCodeAt(0));
       return (await saveFile({ suggestedName: suggestedName || 'score.pdf', data: pdf, mime: 'application/pdf', filters: PDF_FILTERS }))?.name ?? null;
     },

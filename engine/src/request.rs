@@ -39,7 +39,8 @@ pub(crate) enum Request {
         semitones: i8,
     },
     /// Vector PDF of the whole score. `data` holds the text font followed by the
-    /// fallback font (the first `font_bytes` bytes are the text font).
+    /// fallback fonts: the first `font_bytes` bytes are the text font, and
+    /// `fallback_bytes` gives each fallback's length (empty: the rest is one).
     ExportPdf {
         score: Score,
         paper: String,
@@ -47,6 +48,8 @@ pub(crate) enum Request {
         landscape: bool,
         margin_mm: f32,
         font_bytes: usize,
+        #[serde(default)]
+        fallback_bytes: Vec<usize>,
         #[serde(default)]
         data: Vec<u8>,
     },
@@ -58,6 +61,8 @@ pub(crate) enum Request {
         landscape: bool,
         margin_mm: f32,
         font_bytes: usize,
+        #[serde(default)]
+        fallback_bytes: Vec<usize>,
         #[serde(default)]
         data: Vec<u8>,
     },
@@ -200,12 +205,14 @@ pub(crate) fn attach_bytes(request: Request, bytes: Vec<u8>) -> Result<Request, 
             landscape,
             margin_mm,
             font_bytes,
+            fallback_bytes,
             data,
         } if data.is_empty() => Ok(Request::RenderCurrentPages {
             paper,
             landscape,
             margin_mm,
             font_bytes,
+            fallback_bytes,
             data: bytes,
         }),
         Request::ParseMxlReport { data } if data.is_empty() => {
@@ -217,6 +224,7 @@ pub(crate) fn attach_bytes(request: Request, bytes: Vec<u8>) -> Result<Request, 
             landscape,
             margin_mm,
             font_bytes,
+            fallback_bytes,
             data,
         } if data.is_empty() => Ok(Request::ExportPdf {
             score,
@@ -224,6 +232,7 @@ pub(crate) fn attach_bytes(request: Request, bytes: Vec<u8>) -> Result<Request, 
             landscape,
             margin_mm,
             font_bytes,
+            fallback_bytes,
             data: bytes,
         }),
         Request::DecodeSoundfontSample {
