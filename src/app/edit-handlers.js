@@ -31,6 +31,7 @@ function bindUndoRedoControls() {
   $('undo-button').addEventListener('click', async () => {
     await attempt('元に戻せませんでした', async () => {
       currentScore = await window.acorde.undo();
+      markDirty();
       history.future.push(history.past.pop());
       scoreCommands.pop();
       $('apply-button').textContent = 'Preview & apply';
@@ -42,6 +43,7 @@ function bindUndoRedoControls() {
   $('redo-button').addEventListener('click', async () => {
     await attempt('やり直せませんでした', async () => {
       currentScore = await window.acorde.redo();
+      markDirty();
       history.past.push(history.future.pop());
       scoreCommands.push(history.past.at(-1));
       updateHistory();

@@ -2,6 +2,11 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## Unreleased
+
+- Edits made while a score is being saved stay marked as unsaved, an undo or redo is kept in the autosaved draft, and a save can no longer write one score over the file of another opened meanwhile.
+- Long editing in one tab no longer deletes the autosaved drafts of other tabs, and discarding recovery drafts no longer removes those of tabs that are still open.
+
 ## 2.13.0 — 2026-12-25
 
 - Saving a score no longer adds a tempo of 120 that the original file did not have, and a dynamic no longer moves into the previous bar when another part has a longer bar (acorde update).
