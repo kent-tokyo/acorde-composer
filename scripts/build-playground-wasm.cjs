@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 const output = path.resolve(root, 'src/playground/acorde-wasm');
 const acordeCheckout = path.join(root, 'acorde');
 // An Acorde main commit after 3.6.0 is pinned (same as ci.yml).
-const PINNED = 'd9502af56aec969caece09e48fc98aa3b6ee6fc7';
+const PINNED = '6e789a5f636a0a3a3e668cc96862364b8509661e';
 const head = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: acordeCheckout, encoding: 'utf8' });
 if (head.status !== 0 || head.stdout.trim() !== PINNED) {
   throw new Error(`An Acorde checkout at ./acorde on commit ${PINNED} is required.`);

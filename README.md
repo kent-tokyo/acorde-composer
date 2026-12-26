@@ -36,7 +36,7 @@ Keep the original unchanged. See [Choosing and migrating](docs/choosing-and-migr
 ## Development and verification
 
 ```sh
-git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout d9502af56aec969caece09e48fc98aa3b6ee6fc7
+git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout 6e789a5f636a0a3a3e668cc96862364b8509661e
 npm ci
 npm start            # builds the engine WASM and the browser host, then serves http://127.0.0.1:5173/
 npm test
