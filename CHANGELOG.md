@@ -4,6 +4,10 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.18.1 — 2026-12-26
+
+- MusicXML: bar-end dynamics, lyrics on rests, navigation words and opening clefs are kept, a composer written only as a credit is shown, and a rest filling its bar is drawn as a whole-bar rest (acorde#819). Page layout speed is unchanged.
+
 ## 2.18.0 — 2026-12-26
 
 - Playback keeps a crescendo or diminuendo going inside held notes, and an accordion note held across a bellows change dips where the bellows turn (built-in sound).

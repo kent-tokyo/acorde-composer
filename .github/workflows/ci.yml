@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ACORDE_REF: d9502af56aec969caece09e48fc98aa3b6ee6fc7 # main after 3.6.0
+  ACORDE_REF: 6e789a5f636a0a3a3e668cc96862364b8509661e # 3.6.0 (d9502af) plus acorde#819
 
 jobs:
   engine:

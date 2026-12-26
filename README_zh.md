@@ -36,7 +36,7 @@ native VST、生产级 OMR／AI provider、MuseSounds 类内置音源、受信�
 ## 开发与验证
 
 ```sh
-git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout d9502af56aec969caece09e48fc98aa3b6ee6fc7
+git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout 6e789a5f636a0a3a3e668cc96862364b8509661e
 npm ci
 npm start            # 构建引擎 WASM 和浏览器宿主，并在 http://127.0.0.1:5173/ 提供服务
 npm test
