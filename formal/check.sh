@@ -37,3 +37,5 @@ tlc Replace ReplaceByValue fails
 tlc Replace ReplaceKeepsDropped fails
 tlc Update Update holds
 tlc Update UpdateTakesOver fails
+tlc Engine Engine holds
+tlc Engine EngineReusesRevisions fails

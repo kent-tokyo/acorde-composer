@@ -18,6 +18,7 @@ The `formal.yml` workflow runs the same script when the specifications or the mo
 | `formal/tla/Drafts.tla` | `src/draft-store.js` | Every tab with unsaved work keeps a draft, unless the user discards it after the tab closed |
 | `formal/tla/Replace.tla` | `engine/src/session.rs` | Undo and redo move one step at a time, also across a replacement of the whole score |
 | `formal/tla/Update.tla` | `src/sw.js`, `src/host/app-updates.js` | An open page is never given files of another build |
+| `formal/tla/Engine.tla` | `src/engine/engine-client.js`, `src/engine/svg-patch.js` | A restarted worker gets the score back; drawing changes are only applied to the drawing they were made from |
 
 The configurations with a guard set to `FALSE` model the code before the fix. The check expects
 TLC to find a counterexample for them, which shows the properties can fail.

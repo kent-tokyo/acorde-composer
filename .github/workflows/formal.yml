@@ -11,6 +11,8 @@ on:
       - "src/app/documents.js"
       - "src/app/edit-handlers.js"
       - "src/draft-store.js"
+      - "src/engine/**"
+      - "src/render-coordinator.js"
       - "src/sw.js"
       - "src/host/app-updates.js"
       - "src/host/browser-host.js"
