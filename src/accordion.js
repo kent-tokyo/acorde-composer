@@ -71,5 +71,49 @@
   // The usual left-hand fingers: ring finger on the bass, middle finger on the chord.
   const fingerFor = (note) => (note?.pitches?.length > 1 ? 3 : 4);
 
-  return { COLUMNS, ROWS, REGISTERS, positionBeats, bellowsMarks, registrations, stradella, fingerFor };
+  // General MIDI accordion and tango accordion.
+  const ACCORDION_PROGRAMS = Object.freeze([21, 23]);
+  // Detune of each middle reed, in cents: one reed is in tune, two beat as on a
+  // violin register, three as on a musette.
+  const MIDDLE_CENTS = Object.freeze({ 1: [0], 2: [0, 10], 3: [-12, 0, 12] });
+  // How far the right hand sits to the left, and the left hand to the right, as
+  // a listener facing the player hears them.
+  const SIDE = 0.25;
+
+  // The reeds a register switch opens, as offsets from the written pitch.
+  function reeds(dots) {
+    return [
+      ...(dots.low ? [{ semitones: -12, cents: 0 }] : []),
+      ...(MIDDLE_CENTS[dots.middle] || []).map((cents) => ({ semitones: 0, cents })),
+      ...(dots.high ? [{ semitones: 12, cents: 0 }] : []),
+    ];
+  }
+
+  // The register switch in force at a written position, or null before the first one.
+  function registerAt(measures, measure, position) {
+    for (let index = measure; index >= 0; index -= 1) {
+      const marks = (measures[index]?.accordion_registrations || []).filter((mark) => index < measure || mark.position_beats <= position + EPSILON);
+      if (marks.length) return inOrder([...marks])[marks.length - 1];
+    }
+    return null;
+  }
+
+  /**
+   * Playback events as an accordion sounds them: each hand on its own side, and
+   * the right hand through the reeds of the register mark above it.
+   */
+  function voiced(score, events, noteBeats) {
+    return events.map((event) => {
+      const [partIndex, staff, measure, voice, note] = String(event.address || '').split(':').map(Number);
+      const part = event.address ? score.parts?.[partIndex] : null;
+      if (!part || !ACCORDION_PROGRAMS.includes(part.midi_program)) return event;
+      if (staff > 0) return { ...event, pan: SIDE };
+      const measures = part.staves[0].measures;
+      const notes = measures[measure]?.voices?.[voice];
+      const mark = notes && registerAt(measures, measure, positionBeats(notes, note, noteBeats));
+      return { ...event, pan: -SIDE, ...(mark ? { reeds: reeds(mark) } : {}) };
+    });
+  }
+
+  return { COLUMNS, ROWS, REGISTERS, positionBeats, bellowsMarks, registrations, stradella, fingerFor, reeds, voiced };
 });

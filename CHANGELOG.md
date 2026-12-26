@@ -2,6 +2,10 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## Unreleased
+
+- Playback of accordion parts follows the register switch marks: the right hand sounds through the reeds the switch opens (octave below, one to three middle reeds, octave above), and the two hands sit to each side. This applies to the built-in sound, not to a loaded SoundFont.
+
 ## 2.15.0 — 2026-12-26
 
 - Arranging puts each chord on its beat. Chords written off an even split keep their position, and the chord box takes `@beat` (for example `C G7@4`).

@@ -84,40 +84,61 @@
       this.channels.add(panner);
       if (channelKey !== null) this.channelBuses.set(channelKey, { gain: channelGain, panner });
       const voice = voiceFor(channel.program);
+      // Events placed to one side get their own panner under the channel's.
+      const sides = new Map();
+      const outputFor = (item) => {
+        const side = Math.max(-1, Math.min(1, Number(item.pan) || 0));
+        if (!side) return channelGain;
+        if (!sides.has(side)) {
+          const sidePanner = this.context.createStereoPanner();
+          sidePanner.pan.value = side;
+          sidePanner.connect(channelGain);
+          this.channels.add(sidePanner);
+          sides.set(side, sidePanner);
+        }
+        return sides.get(side);
+      };
       events.forEach((item) => {
         this.enforcePolyphony();
         if (item.decoded_sample) {
-          this.scheduleDecodedSample(item.decoded_sample, item, start, channelGain, channelKey);
+          this.scheduleDecodedSample(item.decoded_sample, item, start, outputFor(item), channelKey);
           return;
         }
-        const oscillator = this.context.createOscillator();
-        const gain = this.context.createGain();
-        const shaped = !item.is_metronome && !channel.timbre && voice && typeof this.context.createPeriodicWave === 'function' ? voice : null;
-        if (shaped) oscillator.setPeriodicWave(this.wave(shaped));
-        else oscillator.type = item.is_metronome ? 'square' : channel.timbre === 'triangle' ? 'triangle' : 'sine';
-        oscillator.frequency.value = item.is_metronome ? 1200 : 440 * 2 ** ((item.pitch_midi - 69) / 12);
-        const level = Math.max(0.03, item.velocity / 1270);
-        const when = start + item.time_secs;
-        const end = when + Math.max(0.04, item.duration_secs);
-        if (shaped) {
-          const attacked = Math.min(when + shaped.attack, when + (end - when) / 2);
-          gain.gain.setValueAtTime(0.001, when);
-          gain.gain.linearRampToValueAtTime(level, attacked);
-          if (shaped.sustain) gain.gain.setValueAtTime(level, Math.max(attacked, end - 0.06));
-        } else gain.gain.setValueAtTime(level, when);
-        gain.gain.exponentialRampToValueAtTime(0.001, end);
-        oscillator.connect(gain).connect(channelGain);
-        oscillator.start(start + item.time_secs);
-        oscillator.stop(start + item.time_secs + Math.max(0.05, item.duration_secs));
-        this.nodes.add(oscillator);
-        oscillator.addEventListener('ended', () => {
-          this.nodes.delete(oscillator);
-          try {
-            oscillator.disconnect();
-          } catch {}
-          try {
-            gain.disconnect();
-          } catch {}
+        const output = outputFor(item);
+        const reeds = item.reeds?.length ? item.reeds : [{ semitones: 0, cents: 0 }];
+        // More reeds are louder, but not as loud as their sum.
+        const reedScale = 1 / Math.sqrt(reeds.length);
+        reeds.forEach((reed, index) => {
+          if (index > 0) this.enforcePolyphony();
+          const oscillator = this.context.createOscillator();
+          const gain = this.context.createGain();
+          const shaped = !item.is_metronome && !channel.timbre && voice && typeof this.context.createPeriodicWave === 'function' ? voice : null;
+          if (shaped) oscillator.setPeriodicWave(this.wave(shaped));
+          else oscillator.type = item.is_metronome ? 'square' : channel.timbre === 'triangle' ? 'triangle' : 'sine';
+          oscillator.frequency.value = item.is_metronome ? 1200 : 440 * 2 ** ((item.pitch_midi - 69 + reed.semitones) / 12 + reed.cents / 1200);
+          const level = Math.max(0.03, item.velocity / 1270) * reedScale;
+          const when = start + item.time_secs;
+          const end = when + Math.max(0.04, item.duration_secs);
+          if (shaped) {
+            const attacked = Math.min(when + shaped.attack, when + (end - when) / 2);
+            gain.gain.setValueAtTime(0.001, when);
+            gain.gain.linearRampToValueAtTime(level, attacked);
+            if (shaped.sustain) gain.gain.setValueAtTime(level, Math.max(attacked, end - 0.06));
+          } else gain.gain.setValueAtTime(level, when);
+          gain.gain.exponentialRampToValueAtTime(0.001, end);
+          oscillator.connect(gain).connect(output);
+          oscillator.start(start + item.time_secs);
+          oscillator.stop(start + item.time_secs + Math.max(0.05, item.duration_secs));
+          this.nodes.add(oscillator);
+          oscillator.addEventListener('ended', () => {
+            this.nodes.delete(oscillator);
+            try {
+              oscillator.disconnect();
+            } catch {}
+            try {
+              gain.disconnect();
+            } catch {}
+          });
         });
       });
     }

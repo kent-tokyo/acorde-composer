@@ -74,6 +74,7 @@ async function beginPlayback(offset = 0, selection = null, tempoOverride = null,
       playbackDuration += countIn;
     }
   }
+  scheduledEvents = window.AcordeAccordion.voiced(currentScore, scheduledEvents, window.AcordeScoreEditing.noteBeats);
   const soundfontPrepared = await prepareSoundfontEvents(scheduledEvents);
   if (soundfontPrepared.diagnostics.length)
     showDiagnostics({
