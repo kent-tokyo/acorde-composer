@@ -36,7 +36,7 @@ native VST、実運用OMR／AIプロバイダー、MuseSounds相当の同梱音�
 ## 開発と検証
 
 ```sh
-git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout 44f26249c1684e6a7a88d5be9572fcd8abbc7d37
+git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout 08c69ac96a0f46af905bdde017ad3413198c50a6
 npm ci
 npm start            # エンジンのWASMとブラウザホストをビルドし、http://127.0.0.1:5173/ で配信
 npm test
