@@ -32,3 +32,6 @@ tlc SaveState SaveStateStaleDraft fails
 tlc Drafts Drafts holds
 tlc Drafts DraftsEvictsAll fails
 tlc Drafts DraftsDiscardsLive fails
+tlc Replace Replace holds
+tlc Replace ReplaceByValue fails
+tlc Replace ReplaceKeepsDropped fails
