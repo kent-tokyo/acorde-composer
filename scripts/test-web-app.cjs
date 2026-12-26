@@ -183,6 +183,25 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await reopened.waitForSelector('#score svg [data-acorde-kind="note"]', { timeout: 30_000 });
     assert.equal(await reopened.locator('#file-name').textContent(), 'Recovered draft');
 
+    // An edit made while the score is being written stays unsaved and in the draft.
+    const raced = await reopened.evaluate(async () => {
+      const write = window.acorde.saveDocument;
+      let release;
+      window.acorde.saveDocument = async () => {
+        await new Promise((resolve) => (release = resolve));
+        return 'raced.musicxml';
+      };
+      const saving = saveCurrentDocument();
+      while (!release) await new Promise((resolve) => setTimeout(resolve, 10));
+      markDirty();
+      release();
+      await saving;
+      window.acorde.saveDocument = write;
+      return { dirty, drafts: (await draftStore.list()).length };
+    });
+    assert.equal(raced.dirty, true);
+    assert.ok(raced.drafts > 0, 'the edit is still in a draft');
+
     // A compressed score reports what saving would change and asks first.
     await reopened.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
     await reopened.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click();

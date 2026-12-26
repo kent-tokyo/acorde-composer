@@ -1,5 +1,5 @@
 //! The engine session: what persists between requests, and the JSON envelope.
-use acorde_core::ScoreEngine;
+use acorde_core::{Command, ScoreEngine};
 use serde::Serialize;
 
 use crate::request::{Request, attach_bytes};
@@ -20,16 +20,22 @@ struct Response {
 #[derive(Default)]
 pub struct EngineSession {
     engine: Option<ScoreEngine>,
-    /// Engines from before each `ReplaceScore`, so undo can cross it.
-    replaced: Vec<ScoreEngine>,
-    /// Undone replacements, each with the score it was made from.
-    undone: Vec<(ScoreEngine, serde_json::Value)>,
+    /// How many edits `engine` can undo. Two different moments can have the
+    /// same score, so redo goes by this (formal/tla/Replace.tla).
+    depth: usize,
+    /// Engines from before each `ReplaceScore`, with their depth, so undo can
+    /// cross it.
+    replaced: Vec<(ScoreEngine, usize)>,
+    /// Undone replacements, each with the depth it was undone at.
+    undone: Vec<(ScoreEngine, usize)>,
     /// The score of the last parsed file, until [`Request::LoadParsed`].
     parsed: Option<serde_json::Value>,
 }
 
 /// Replacements that stay undoable.
 const MAX_REPLACEMENTS: usize = 20;
+/// Edits acorde keeps; older ones are dropped (`ScoreEngine::new`).
+const MAX_HISTORY: usize = 200;
 
 impl EngineSession {
     pub fn new() -> Self {
@@ -59,12 +65,13 @@ impl EngineSession {
                 let mut next = None;
                 let result = handle(Request::LoadScore { score }, &mut next)?;
                 if let Some(previous) = self.engine.take() {
-                    self.replaced.push(previous);
+                    self.replaced.push((previous, self.depth));
                     if self.replaced.len() > MAX_REPLACEMENTS {
                         self.replaced.remove(0);
                     }
                 }
                 self.undone.clear();
+                self.depth = 0;
                 self.engine = next;
                 Ok(result)
             }
@@ -72,31 +79,38 @@ impl EngineSession {
                 if self.engine.as_ref().is_some_and(|e| !e.commands.can_undo())
                     && !self.replaced.is_empty() =>
             {
-                let previous = self.replaced.pop().expect("checked above");
-                let from = serde_json::to_value(&previous.score).map_err(|e| e.to_string())?;
+                let (previous, depth) = self.replaced.pop().expect("checked above");
                 if let Some(current) = self.engine.replace(previous) {
-                    self.undone.push((current, from));
+                    self.undone.push((current, depth));
                 }
+                self.depth = depth;
                 let state = current_engine(&self.engine)?;
                 serde_json::to_value(&state.score).map_err(|error| error.to_string())
             }
             Request::Redo
-                if self.undone.last().is_some_and(|(_, from)| {
-                    self.engine
-                        .as_ref()
-                        .is_some_and(|e| serde_json::to_value(&e.score).is_ok_and(|v| v == *from))
-                }) =>
+                if self
+                    .undone
+                    .last()
+                    .is_some_and(|&(_, depth)| depth == self.depth) =>
             {
                 let (next, _) = self.undone.pop().expect("checked above");
                 if let Some(current) = self.engine.replace(next) {
-                    self.replaced.push(current);
+                    self.replaced.push((current, self.depth));
                 }
+                self.depth = 0;
                 let state = current_engine(&self.engine)?;
                 serde_json::to_value(&state.score).map_err(|error| error.to_string())
             }
             request => {
                 let loads = matches!(request, Request::LoadScore { .. } | Request::LoadParsed);
                 let edits = matches!(request, Request::ApplyCommand { .. });
+                let undoes = matches!(request, Request::Undo);
+                let redoes = matches!(request, Request::Redo);
+                // An empty batch leaves no step in the history.
+                let records = !matches!(
+                    &request,
+                    Request::ApplyCommand { command: Command::Batch(batch), .. } if batch.commands.is_empty()
+                );
                 let parses = matches!(
                     request,
                     Request::ParseMusicxmlReport { .. }
@@ -114,10 +128,24 @@ impl EngineSession {
                 } else {
                     handle(request, &mut self.engine)?
                 };
+                if edits && records {
+                    self.depth += 1;
+                    // The oldest edit was dropped, so undo can no longer reach
+                    // the replacement it started from.
+                    if self.depth > MAX_HISTORY {
+                        self.depth = MAX_HISTORY;
+                        self.replaced.clear();
+                    }
+                } else if undoes {
+                    self.depth = self.depth.saturating_sub(1);
+                } else if redoes {
+                    self.depth += 1;
+                }
                 if parses {
                     self.parsed = result.get("score").cloned();
                 }
                 if loads {
+                    self.depth = 0;
                     self.replaced.clear();
                 }
                 if loads || edits {

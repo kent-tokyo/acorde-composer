@@ -41,7 +41,7 @@ function bindRecoveryControls() {
       if (!draft?.score) throw new Error('Saved draft is unavailable');
       currentScore = await window.acorde.loadScore(draft.score);
       resetArrangement();
-      window.acorde.detachDocument();
+      currentDocumentId = window.acorde.detachDocument();
       selectedAddress = null;
       selectedRange = null;
       updateScoreHeader();
@@ -50,8 +50,8 @@ function bindRecoveryControls() {
       $('recovery').classList.add('hidden');
       revealQuickStartAfterRecovery();
       markDirty();
-      persistAutosave();
-      draftStore.discard([draft.session]).catch(() => {});
+      // The old draft goes only once the new one is stored.
+      persistAutosave().then((stored) => stored && draftStore.discard([draft.session]).catch(() => {}));
       removeStoredValue(LEGACY_AUTOSAVE_KEY);
       // Pages of the score shown before must not land on the recovered one.
       renderCoordinator.invalidate();
@@ -98,6 +98,7 @@ function bindNewScoreButton() {
       openedLosses = [];
       openedLossCheck = null;
       resetArrangement();
+      currentDocumentId = result.documentId;
       currentScore = result.score;
       selectedAddress = null;
       selectedRange = null;
@@ -124,6 +125,7 @@ function bindTemplateForm() {
       openedLosses = [];
       openedLossCheck = null;
       resetArrangement();
+      currentDocumentId = result.documentId;
       currentScore = result.score;
       selectedAddress = null;
       selectedRange = null;

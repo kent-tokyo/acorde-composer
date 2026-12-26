@@ -11,6 +11,9 @@ This file records user-visible releases and the current development delta. Detai
 
 ## 2.14.0 — 2026-12-26
 
+- Redo no longer skips steps after an arrangement or accordion edition is undone, and undo no longer jumps over edits after very long editing (more than 200 steps).
+- Edits made while a score is being saved stay marked as unsaved, an undo or redo is kept in the autosaved draft, and a save can no longer write one score over the file of another opened meanwhile.
+- Long editing in one tab no longer deletes the autosaved drafts of other tabs, and discarding recovery drafts no longer removes those of tabs that are still open.
 - Acorde 3.6.0: saving keeps a hairpin that starts between two notes, and a hairpin over a full-measure rest no longer moves. Saving no longer adds tuplet marks to hidden gap rests.
 - The saved-notation check no longer warns about a dynamic or hairpin that is written in another bar at the same moment.
 

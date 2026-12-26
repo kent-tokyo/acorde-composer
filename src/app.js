@@ -32,6 +32,10 @@ let selectedRange = null;
 let slurStart = null;
 let positionTimer = null;
 let dirty = false;
+// Counts the changes to the score, to notice edits made while it was being saved.
+let editRevision = 0;
+// Which file the host writes on Save, for the score on screen (createDocumentSession).
+let currentDocumentId = null;
 // Notation of the opened file that saving would drop (see lib/fidelity.cjs).
 let openedLosses = [];
 // Resolves once the opened file has been compared with what saving would write.
@@ -53,6 +57,7 @@ const draftStore = window.AcordeDraftStore.createDraftStore({
     },
   },
   session: crypto.randomUUID(),
+  locks: navigator.locks,
 });
 const MIXER_KEY = 'acorde-composer.mixer.v1';
 const ACCESSIBILITY_KEY = 'acorde-composer.accessibility.v1';
@@ -294,8 +299,6 @@ let playbackSelection = null;
 let playbackStartedAt = null;
 bindTransportControls();
 installPanelTabs();
-$('undo-button').addEventListener('click', () => markDirty());
-$('redo-button').addEventListener('click', () => markDirty());
 selectTool('select');
 bindFileControls();
 bindRecoveryControls();

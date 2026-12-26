@@ -13,10 +13,17 @@ function updateSaveStatus(state) {
 }
 function persistAutosave() {
   autosaveTimer = null;
-  if (!currentScore || !dirty) return;
-  draftStore.save({ name: $('file-name')?.textContent?.trim() || 'score', score: currentScore }).catch(() => updateSaveStatus('draft-error'));
+  if (!currentScore || !dirty) return Promise.resolve(false);
+  return draftStore.save({ name: $('file-name')?.textContent?.trim() || 'score', score: currentScore }).then(
+    () => true,
+    () => {
+      updateSaveStatus('draft-error');
+      return false;
+    },
+  );
 }
 function markDirty() {
+  editRevision += 1;
   dirty = true;
   document.title = '• Acorde Composer';
   updateSaveStatus('unsaved');
@@ -43,18 +50,26 @@ async function saveCurrentDocument(saveAs = false) {
   }
   updateSaveStatus('saving');
   try {
+    const revision = editRevision;
+    const documentId = currentDocumentId;
     const report = await window.acorde.serializeMusicxmlReport(currentScore);
     showDiagnostics(report);
     const visibleName = $('file-name')?.textContent?.trim() || 'score';
     const suggestedName = `${visibleName.replace(/\.[^.]+$/, '') || 'score'}.musicxml`;
-    const saved = await window.acorde.saveDocument({ suggestedName, content: report.output, saveAs });
-    if (!saved) {
+    const saved = await window.acorde.saveDocument({ suggestedName, content: report.output, saveAs, documentId });
+    // Another score may have been opened while this one was being written.
+    if (!saved || documentId !== currentDocumentId) {
       updateSaveStatus(dirty ? 'unsaved' : 'saved');
       return null;
     }
     $('file-name').textContent = saved.split(/[\\/]/).pop();
     openedLosses = [];
-    clearDirty();
+    if (revision === editRevision) clearDirty();
+    else {
+      // The file does not have the edits made since; keep them as unsaved.
+      updateSaveStatus('unsaved');
+      persistAutosave();
+    }
     return saved;
   } catch (error) {
     updateSaveStatus('error');
@@ -128,6 +143,7 @@ function revealQuickStartAfterRecovery() {
 function applyOpenedScoreResult(result) {
   resetArrangement();
   openedLosses = [];
+  currentDocumentId = result.documentId;
   currentScore = result.score;
   selectedAddress = null;
   selectedRange = null;

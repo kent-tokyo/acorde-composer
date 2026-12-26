@@ -1,0 +1,45 @@
+name: Formal verification
+
+# Runs only when the specifications or the code they model change, so it adds
+# nothing to other pull requests.
+on:
+  pull_request:
+    paths: &paths
+      - ".github/workflows/formal.yml"
+      - "formal/**"
+      - "engine/src/session.rs"
+      - "src/app/documents.js"
+      - "src/app/edit-handlers.js"
+      - "src/draft-store.js"
+      - "src/host/browser-host.js"
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TLA2TOOLS_URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
+  TLA2TOOLS_SHA256: 936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88
+
+jobs:
+  formal:
+    name: TLA+ model check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch TLC
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/tla2tools.jar" "$TLA2TOOLS_URL"
+          echo "$TLA2TOOLS_SHA256  $RUNNER_TEMP/tla2tools.jar" | sha256sum -c
+      - name: Check specifications
+        run: TLA2TOOLS_JAR="$RUNNER_TEMP/tla2tools.jar" formal/check.sh

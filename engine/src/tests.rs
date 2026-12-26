@@ -1628,3 +1628,61 @@ fn one_step_accordion_edition_adds_a_left_hand_and_reports_its_chords() {
         2
     );
 }
+
+fn session_with_fixture() -> impl FnMut(serde_json::Value) -> serde_json::Value {
+    let mut session = EngineSession::new();
+    let score = parse_musicxml(FIXTURE).expect("fixture parses");
+    let mut call = move |request: serde_json::Value| -> serde_json::Value {
+        let response: serde_json::Value =
+            serde_json::from_str(&session.handle_json(&request.to_string())).unwrap();
+        assert_eq!(response["ok"], true, "{response}");
+        response["result"].clone()
+    };
+    call(serde_json::json!({"op": "load_score", "score": score}));
+    call
+}
+
+fn set_tempo(bpm: u16) -> serde_json::Value {
+    serde_json::json!({"op": "apply_command", "label": "SetTempo",
+        "command": {"type": "set_tempo", "bpm": bpm}})
+}
+
+#[test]
+fn redo_returns_to_a_replacement_only_from_where_it_was_undone() {
+    let mut call = session_with_fixture();
+    // Two edits that end at the score they started from.
+    let first = call(set_tempo(120));
+    call(set_tempo(90));
+    let back = call(set_tempo(120));
+    assert_eq!(back, first);
+    let mut other = parse_musicxml(FIXTURE).expect("fixture parses");
+    other.metadata.title = "Replaced".into();
+    let replaced = call(serde_json::json!({"op": "replace_score", "score": other}));
+    let undo = serde_json::json!({"op": "undo"});
+    let redo = serde_json::json!({"op": "redo"});
+    assert_eq!(call(undo.clone()), back);
+    let ninety = call(undo.clone());
+    assert_eq!(call(undo.clone()), first);
+    // Each redo goes one step, not straight to the replacement.
+    assert_eq!(call(redo.clone()), ninety);
+    assert_eq!(call(redo.clone()), back);
+    assert_eq!(call(redo), replaced);
+}
+
+#[test]
+fn undo_does_not_skip_edits_dropped_from_a_full_history() {
+    let mut session = EngineSession::new();
+    let score = parse_musicxml(FIXTURE).expect("fixture parses");
+    let mut call = |request: serde_json::Value| -> serde_json::Value {
+        serde_json::from_str(&session.handle_json(&request.to_string())).unwrap()
+    };
+    call(serde_json::json!({"op": "load_score", "score": score}));
+    call(serde_json::json!({"op": "replace_score", "score": score}));
+    for edit in 0..201 {
+        assert_eq!(call(set_tempo(60 + edit % 100))["ok"], true);
+    }
+    for _ in 0..200 {
+        assert_eq!(call(serde_json::json!({"op": "undo"}))["ok"], true);
+    }
+    assert_eq!(call(serde_json::json!({"op": "undo"}))["ok"], false);
+}
