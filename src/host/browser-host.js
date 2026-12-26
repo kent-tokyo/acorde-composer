@@ -235,6 +235,10 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
   // lastModified of the open file as this page last read or wrote it, to notice
   // changes made by another program before overwriting them.
   let documentModified = null;
+  // Changes whenever Save starts to mean another score. The editor sends back the
+  // id of the score it serialized, so that score is never written over another
+  // file (formal/tla/SaveState.tla).
+  let documentId = 0;
   const modifiedAt = async (handle) => {
     try {
       return (await handle.getFile()).lastModified;
@@ -264,13 +268,14 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
     const isMusicXml = !binary && extension !== '.abc';
     // Compared after the score is on screen; Save waits for it.
     const losses = afterPaint().then(() => checkSaveLosses(call, parsed, { isMusicXml, extension, content, bytes }));
+    const id = ++documentId;
     documentHandle = isMusicXml ? handle : null;
     documentModified = documentHandle ? file.lastModified : null;
     if (handle) {
       await rememberRecentFile(handle);
       onRecentChanged();
     }
-    return { filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report: parsed, svg, lossCheck: losses };
+    return { documentId: id, filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report: parsed, svg, lossCheck: losses };
   }
 
   const open = async () => {
@@ -289,19 +294,20 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
     await call({ op: 'load_parsed' });
     const svg = await renderOpenedScore(call, report.score);
     documentHandle = null;
-    return { score: report.score, report, svg };
+    return { documentId: ++documentId, score: report.score, report, svg };
   };
-  const save = async ({ suggestedName, content, saveAs = false, copy = false } = {}) => {
+  const save = async ({ suggestedName, content, saveAs = false, copy = false, documentId: savedId } = {}) => {
     if (typeof content !== 'string') throw new TypeError('MusicXML document content is required');
     // "Save a copy" always asks for a target and never retargets the open document.
-    const handle = saveAs || copy ? null : documentHandle;
+    // A score that is no longer the open one gets a new target, never the other's file.
+    const handle = saveAs || copy || savedId !== documentId ? null : documentHandle;
     if (handle && documentModified !== null) {
       const current = await modifiedAt(handle);
       if (current !== null && current !== documentModified && !window.confirm(`${handle.name} was changed outside Composer. Overwrite it?`)) return null;
     }
     const saved = await saveFile({ suggestedName: suggestedName || 'score.musicxml', data: content, mime: MUSICXML_FILTERS[0].mime, filters: MUSICXML_FILTERS, handle });
     if (!saved) return null;
-    if (!copy && saved.handle) {
+    if (!copy && saved.handle && savedId === documentId) {
       documentHandle = saved.handle;
       await rememberRecentFile(saved.handle);
       documentModified = await modifiedAt(saved.handle);
@@ -312,6 +318,7 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
   const detach = () => {
     documentHandle = null;
     documentModified = null;
+    return ++documentId;
   };
   return { openScoreFile, open, openRecent, create, save, detach };
 }

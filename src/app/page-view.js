@@ -42,6 +42,7 @@ async function showStartingScore() {
     const result = await window.acorde.newScore('piano', { measures: 16 });
     // A file opened or a draft restored in the meantime wins.
     if (currentScore) return;
+    currentDocumentId = result.documentId;
     currentScore = result.score;
     updateScoreHeader();
     // Named before drawing: a file can be opened while the pages are engraved.
