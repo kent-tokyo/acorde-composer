@@ -9,12 +9,16 @@ async function practicePass(range, pass) {
     $('practice-button').classList.add('active');
     $('practice-button').textContent = `練習 ${window.AcordePractice.percent(pass, options)}%`;
     if (practiceRun) practiceRun.pass = pass;
-    onPlaybackEnd = () => {
+    onPlaybackEnd = (take) => {
+      const result = take ? window.AcordePractice.grade(take.expected, take.played) : null;
       if (practiceRun) {
         practiceRun.passes += 1;
         practiceRun.reached = window.AcordePractice.percent(pass, options);
+        if (result) practiceRun.accuracy = Math.round(result.accuracy * 100);
       }
-      practicePass(range, pass + 1);
+      if (result) $('practice-result').textContent = window.AcordePractice.gradeText(result);
+      // A graded pass that falls short is played again at the same speed.
+      practicePass(range, result && !result.passed ? pass : pass + 1);
     };
   } catch (error) {
     stopPlayback();
@@ -24,5 +28,5 @@ async function practicePass(range, pass) {
 function recordPractice() {
   const run = practiceRun;
   practiceRun = null;
-  if (run?.passes) practiceDialog.record({ date: new Date().toISOString(), name: run.name, measures: run.measures, passes: run.passes, reached: run.reached });
+  if (run?.passes) practiceDialog.record({ date: new Date().toISOString(), name: run.name, measures: run.measures, passes: run.passes, reached: run.reached, accuracy: run.accuracy });
 }

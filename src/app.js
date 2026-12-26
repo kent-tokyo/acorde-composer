@@ -25,6 +25,8 @@ let playbackTimer = null;
 let playbackFrame = null;
 let scheduledEvents = [];
 let playbackEventCursor = 0;
+// The graded practice pass in progress: what to play, and what was played.
+let practiceTake = null;
 const playbackNoteByAddress = new Map();
 let playbackDuration = 0;
 let loopEnabled = false;

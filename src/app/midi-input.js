@@ -40,9 +40,14 @@ function installMidiInputControl() {
     else if (inputs.some((input) => input.id === previous)) selector.value = previous;
     selector.disabled = inputs.length === 0;
   };
-  const handleMessage = async ({ data }) => {
+  const handleMessage = async ({ data, timeStamp }) => {
     const [command, midi, velocity] = data || [];
     if ((command & 0xf0) !== 0x90 || !velocity || !currentScore) return;
+    // While a graded practice pass runs, the keyboard is played, not typed with.
+    if (practiceTake) {
+      practiceTake.played.push({ time_secs: ((timeStamp || performance.now()) - practiceTake.startMs) / 1000, pitch_midi: midi });
+      return;
+    }
     const part = currentScore.parts?.[activePartIndex];
     const staffIndex = Number($('staff-select')?.value || 0);
     const staff = part?.staves?.[staffIndex];

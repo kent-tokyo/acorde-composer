@@ -26,6 +26,7 @@ function stopPlayback() {
   }
   $('practice-button')?.classList.remove('active');
   audioBackend.stopAll();
+  practiceTake = null;
   if (playbackTimer) clearTimeout(playbackTimer);
   if (positionTimer) clearInterval(positionTimer);
   if (playbackFrame) cancelAnimationFrame(playbackFrame);
@@ -65,6 +66,8 @@ async function beginPlayback(offset = 0, selection = null, tempoOverride = null,
   scheduledEvents = normalizedEvents.filter((item) => item.time_secs + item.duration_secs > offset).map((item) => ({ ...item, time_secs: Math.max(0, item.time_secs - offset) }));
   playbackDuration = Math.max(0, fullDuration - offset);
   let countIn = 0;
+  // What the player is to play, when the pass is graded.
+  const graded = practice && midiInput && practice.grade !== 'off' ? window.AcordePractice.handEvents(scheduledEvents, practice.grade).filter((item) => !item.is_metronome) : null;
   if (practice) {
     scheduledEvents = window.AcordePractice.handEvents(scheduledEvents, practice.hand);
     if (practice.countIn) {
@@ -86,6 +89,10 @@ async function beginPlayback(offset = 0, selection = null, tempoOverride = null,
       })),
     });
   const start = audioContext.currentTime + 0.05;
+  if (graded) {
+    const startMs = performance.now() + (start - audioContext.currentTime + countIn) * 1000;
+    practiceTake = { expected: graded, played: [], startMs };
+  }
   const byPart = new Map();
   soundfontPrepared.events.forEach((item) => {
     const partIndex = item.is_metronome ? -1 : item.part_index;
@@ -116,8 +123,10 @@ async function beginPlayback(offset = 0, selection = null, tempoOverride = null,
     () => {
       const next = onPlaybackEnd;
       onPlaybackEnd = null;
+      // Read before stopping clears it.
+      const take = practiceTake;
       stopPlayback();
-      next?.();
+      next?.(take);
     },
     (playbackDuration + 0.2) * 1000,
   );
