@@ -7,6 +7,7 @@ This file records user-visible releases and the current development delta. Detai
 ## 2.19.0 — 2026-12-26
 
 - Composer opens MuseScore (`.mscz`, `.mscx`), Guitar Pro 3–8 (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`), MEI, Humdrum `**kern` and Plaine & Easie files, and `.kar` MIDI. The format is recognised by content, so a misnamed file still opens. Saving writes new MusicXML and leaves the original as it was; what could not be imported is listed in the diagnostics.
+- Fixed: playback of pieces with more than 128 notes started silent, because the limit on simultaneous voices counted every scheduled note.
 - Known limit: Guitar Pro 6 drum notes that carry no MIDI key are skipped (and reported).
 
 ## 2.18.1 — 2026-12-26
