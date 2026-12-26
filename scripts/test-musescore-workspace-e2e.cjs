@@ -197,7 +197,7 @@ async function run() {
     assert.ok((await page.locator('#score-document-tabs .score-document-tab').count()) >= 2);
     await page.evaluate(() => dispatchApplicationMenuCommand('file:export'));
     assert.equal(await page.locator('#export-dialog').getAttribute('open'), '', 'File > Export… opens the export dialog');
-    assert.deepEqual(await page.locator('#export-format option').evaluateAll((options) => options.map((option) => option.value)), ['pdf', 'svg', 'musicxml', 'midi', 'abc']);
+    assert.deepEqual(await page.locator('#export-format option').evaluateAll((options) => options.map((option) => option.value)), ['pdf', 'svg', 'png', 'musicxml', 'mxl', 'mscz', 'mei', 'midi', 'abc']);
     assert.equal(await page.locator('#export-page-options').isVisible(), true);
     await page.locator('#export-format').selectOption('midi');
     assert.equal(await page.locator('#export-page-options').isVisible(), false);
