@@ -1,4 +1,6 @@
 // Reads the MusicXML document inside a compressed .mxl file.
+import { decodeXml } from './xml-text.js';
+
 // The engine's own limit for an unpacked entry. A few hundred KB of ZIP can
 // otherwise unpack to hundreds of MB.
 export const MAX_ENTRY_BYTES = 32 * 1024 * 1024;
@@ -33,7 +35,7 @@ export async function musicXmlFromMxl(bytes, { limit = MAX_ENTRY_BYTES } = {}) {
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
     entries.set(name, async () => {
       const data = bytes.subarray(start, start + size);
-      return decoder.decode(method === 8 ? await inflate(data, limit) : data);
+      return decodeXml(method === 8 ? await inflate(data, limit) : data);
     });
     offset += 46 + nameLength + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
   }
