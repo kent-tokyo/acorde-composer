@@ -223,6 +223,17 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     assert.equal(raced.dirty, true);
     assert.ok(raced.drafts > 0, 'the edit is still in a draft');
 
+    // Sibelius and other exporters write MusicXML as UTF-16.
+    const wide = await context.newPage();
+    wide.on('pageerror', (error) => errors.push(error.message));
+    await wide.goto(`${base}/index.html`);
+    await wide.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
+    const [wideChooser] = await Promise.all([wide.waitForEvent('filechooser'), wide.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click()]);
+    const utf16 = Buffer.from('\ufeff' + fs.readFileSync(fixture, 'utf8').replace(/encoding="UTF-8"/i, 'encoding="UTF-16"'), 'utf16le');
+    await wideChooser.setFiles({ name: 'utf16.musicxml', mimeType: 'application/xml', buffer: utf16 });
+    await wide.waitForFunction(() => document.querySelector('#file-name')?.textContent === 'utf16.musicxml' && document.querySelector('#score [data-acorde-kind="note"]'), null, { timeout: 30_000 });
+    await wide.close();
+
     // A compressed score reports what saving would change and asks first.
     await reopened.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
     await reopened.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click();

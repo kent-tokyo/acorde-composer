@@ -9,6 +9,7 @@ import { createEngineClient } from '../engine/engine-client.js';
 import { registerAppUpdates } from './app-updates.js';
 import { clearRecentFiles, fileFromHandle, pickFile, readRecentFiles, rememberRecentFile, saveFile } from './file-access.js';
 import { musicXmlFromMxl } from './mxl.js';
+import { decodeXml } from './xml-text.js';
 import { createMenuBar, showContextMenu } from './menu.js';
 
 const { assertScoreSize, assertEngineRequestSize } = require('../../lib/limits.cjs');
@@ -272,7 +273,7 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
     const extension = (file.name.match(/\.[^.]+$/)?.[0] || '').toLowerCase();
     const binary = extension === '.mid' || extension === '.midi' || extension === '.mxl';
     const bytes = binary ? new Uint8Array(await file.arrayBuffer()) : null;
-    const content = binary ? null : await file.text();
+    const content = binary ? null : extension === '.abc' ? await file.text() : decodeXml(new Uint8Array(await file.arrayBuffer()));
     const parsed = await parseScore(call, { extension, content, bytes });
     const score = parsed.score;
     // If the new score cannot be drawn, the screen keeps the old one, and the engine must too.
@@ -295,7 +296,16 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
       await rememberRecentFile(handle);
       onRecentChanged();
     }
-    return { documentId: id, filePath: file.name, content, format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml', score, report: parsed, svg, lossCheck: losses };
+    return {
+      documentId: id,
+      filePath: file.name,
+      content,
+      format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml',
+      score,
+      report: parsed,
+      svg,
+      lossCheck: losses,
+    };
   }
 
   const open = async () => {
@@ -451,7 +461,8 @@ function installBrowserHost() {
     },
     undo: () => call({ op: 'undo' }),
     redo: () => call({ op: 'redo' }),
-    renderCurrent: (width, options = {}) => call({ op: 'render_current', width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive, base: options.base }),
+    renderCurrent: (width, options = {}) =>
+      call({ op: 'render_current', width, staff_size: options.staffSize, measures_per_system: options.measuresPerSystem, interactive: options.interactive, base: options.base }),
     loadScore: (score) => call({ op: 'load_score', score }),
     replaceScore: (score) => call({ op: 'replace_score', score }),
     // The score on screen no longer comes from the opened file, so Save must ask where.
