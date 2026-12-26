@@ -1411,13 +1411,13 @@ fn chord_names_keep_their_quality_and_bass() {
 #[test]
 fn standard_bass_simplifies_chords_only_when_asked() {
     let score = parse_musicxml(FIXTURE).expect("fixture parses");
-    let chords = vec!["Cmaj7 G7".to_string()];
-    let refused = arrange(&score, "held-chord", &chords, false).expect_err("needs consent");
-    assert_eq!(refused, "chords-need-simplifying: measure 1: Cmaj7");
-    let value = arrange(&score, "held-chord", &chords, true).expect("arranges");
+    let chords = vec!["Csus4 G7".to_string()];
+    let refused = arrange(&score, "held-chord", &chords, false, None).expect_err("needs consent");
+    assert_eq!(refused, "chords-need-simplifying: measure 1: Csus4");
+    let value = arrange(&score, "held-chord", &chords, true, None).expect("arranges");
     assert_eq!(
         value["simplified"],
-        serde_json::json!([{ "measure": 1, "from": "Cmaj7", "to": "C" }])
+        serde_json::json!([{ "measure": 1, "from": "Csus4", "to": "C" }])
     );
 }
 
@@ -1437,6 +1437,7 @@ fn arranges_an_accompaniment_under_a_melody_without_changing_it() {
                 preset: id.into(),
                 chords: vec!["C".into(), "Am".into()],
                 simplify: false,
+                bass_buttons: None,
             },
             &mut None,
         )
@@ -1455,6 +1456,69 @@ fn arranges_an_accompaniment_under_a_melody_without_changing_it() {
 }
 
 #[test]
+fn standard_bass_plays_combined_chords_as_written() {
+    let score = parse_musicxml(FIXTURE).expect("fixture parses");
+    for chord in ["Cdim", "Cdim7", "Cm7", "Cmaj7"] {
+        let value = arrange(&score, "held-chord", &[chord.to_string()], false, None)
+            .unwrap_or_else(|error| panic!("{chord}: {error}"));
+        assert!(!value["score"].is_null(), "{chord}: {value}");
+        assert_eq!(value["simplified"], serde_json::json!([]), "{chord}");
+    }
+}
+
+#[test]
+fn chords_start_on_the_beat_they_are_given() {
+    let bar = "<note><pitch><step>C</step><octave>5</octave></pitch><duration>1</duration><type>quarter</type></note>".repeat(4);
+    let xml = format!(
+        "<score-partwise version=\"4.0\"><part-list><score-part id=\"P1\"><part-name>M</part-name></score-part></part-list><part id=\"P1\"><measure number=\"1\"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>{bar}</measure></part></score-partwise>"
+    );
+    let score = parse_musicxml(&xml).expect("melody parses");
+    let starts = |entry: &str| {
+        let value = arrange(&score, "held-chord", &[entry.to_string()], false, None)
+            .unwrap_or_else(|error| panic!("{entry}: {error}"));
+        let result: Score = serde_json::from_value(value["score"].clone()).expect("a score");
+        let mut offset = 0.0;
+        let mut changes: Vec<(f64, u8)> = Vec::new();
+        for note in &result.parts[0].staves[1].measures[0].voices[0] {
+            let lowest = note.pitches.iter().map(|p| p.to_midi()).min().unwrap_or(0);
+            let class = (lowest % 12) as u8;
+            if !note.is_rest && changes.last().is_none_or(|last| last.1 != class) {
+                changes.push((offset, class));
+            }
+            offset += note.beats();
+        }
+        changes
+    };
+    assert_eq!(starts("C G@2"), vec![(0.0, 0), (1.0, 7)]);
+    assert_eq!(starts("C G@4"), vec![(0.0, 0), (3.0, 7)]);
+    assert_eq!(starts("C F@2 G@4"), vec![(0.0, 0), (1.0, 5), (3.0, 7)]);
+    assert_eq!(starts("C G"), vec![(0.0, 0), (2.0, 7)]);
+    for bad in ["C G@5", "C@3 G@2", "C@2 G", "C G@x"] {
+        assert!(
+            arrange(&score, "held-chord", &[bad.to_string()], false, None).is_err(),
+            "{bad}"
+        );
+    }
+}
+
+#[test]
+fn a_small_instrument_refuses_chords_it_has_no_buttons_for() {
+    let score = parse_musicxml(FIXTURE).expect("fixture parses");
+    let play = |chord: &str, buttons: Option<u16>| {
+        arrange(&score, "held-chord", &[chord.to_string()], false, buttons)
+    };
+    assert!(play("C", Some(12)).is_ok());
+    assert_eq!(
+        play("F#", Some(12)).expect_err("no F# column"),
+        "chords-outside-instrument(12): measure 1: F#"
+    );
+    assert!(play("Cm7", Some(8)).is_err(), "no Eb major button");
+    assert!(play("Cm7", Some(48)).is_ok());
+    assert!(play("F#", Some(120)).is_ok());
+    assert!(play("F#", None).is_ok());
+}
+
+#[test]
 fn rejects_an_unknown_chord_name() {
     let score = parse_musicxml(FIXTURE).expect("fixture parses");
     let error = handle(
@@ -1463,6 +1527,7 @@ fn rejects_an_unknown_chord_name() {
             preset: "bass-pulse".into(),
             chords: vec!["H".into()],
             simplify: false,
+            bass_buttons: None,
         },
         &mut None,
     )

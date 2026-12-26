@@ -34,19 +34,44 @@
   // instead of the chord being silently played as a plain triad.
   const chordName = (symbol) => `${symbol.root}${SUFFIXES[symbol.kind] ?? `(${symbol.kind})`}${symbol.bass ? `/${symbol.bass}` : ''}`;
 
-  // One entry per measure: the chord symbols written in it (space separated),
-  // otherwise the previous measure's last chord.
+  const noteBeats = (note) => (typeof module === 'object' && module.exports ? require('./score-editing.js') : globalThis.AcordeScoreEditing).noteBeats(note);
+  const round = (value) => Number(value.toFixed(4));
+
+  // The chords of one measure with the quarter note each starts on, and the
+  // measure's length. One chord per position, the first written wins.
+  function placedChords(measure) {
+    const placed = [];
+    let length = 0;
+    for (const voice of measure.voices || []) {
+      let offset = 0;
+      for (const note of voice) {
+        if (note?.chord_symbol) placed.push({ offset, name: chordName(note.chord_symbol) });
+        offset += noteBeats(note);
+      }
+      length = Math.max(length, offset);
+    }
+    placed.sort((a, b) => a.offset - b.offset);
+    return { placed: placed.filter((item, index) => !index || length === 0 || item.offset - placed[index - 1].offset > 1e-6), length };
+  }
+
+  // One entry per measure: the chord symbols written in it, otherwise the
+  // previous measure's last chord. Names that do not split the bar evenly carry
+  // their beat (`C G7@4`), so the engine puts them where they are written.
   function chordsFromScore(score) {
     const measures = score?.parts?.[0]?.staves?.[0]?.measures || [];
     let previous = 'C';
+    let time = score?.settings?.time_signature;
     return measures.map((measure) => {
-      const names = (measure.voices || [])
-        .flat()
-        .filter((note) => note?.chord_symbol)
-        .map((note) => chordName(note.chord_symbol));
-      if (!names.length) return previous;
-      previous = names.at(-1);
-      return names.join(' ');
+      time = measure.time_sig || time;
+      const { placed, length } = placedChords(measure);
+      if (!placed.length) return previous;
+      const carried = previous;
+      previous = placed.at(-1).name;
+      const even = length === 0 || placed.every((item, index) => Math.abs(item.offset - (length * index) / placed.length) < 1e-6);
+      if (even) return placed.map((item) => item.name).join(' ');
+      const unit = 4 / (time?.denominator || 4);
+      if (placed[0].offset > 1e-6) placed.unshift({ offset: 0, name: carried });
+      return placed.map((item, index) => (index ? `${item.name}@${round(1 + item.offset / unit)}` : item.name)).join(' ');
     });
   }
 
@@ -57,13 +82,22 @@
       .split('|')
       .map((item) => item.trim());
     if (items.length && !items.at(-1)) items.pop();
-    let previous = items.find(Boolean);
+    let previous = items.find(Boolean)?.split(/\s+/)[0].replace(/@.*$/, '');
     if (!previous) return [];
     return items.map((item) => {
       if (!item) return previous;
-      previous = item.split(/\s+/).at(-1);
+      previous = item.split(/\s+/).at(-1).replace(/@.*$/, '');
       return item;
     });
+  }
+
+  // The accompaniment alone: the arranged score without the staves it started from.
+  function leftHandOnly(arranged, source) {
+    const result = structuredClone(arranged);
+    const staves = result.parts[0].staves;
+    result.parts = [{ ...result.parts[0], staves: staves.slice(source.parts[0].staves.length) }];
+    delete result.spanners;
+    return result;
   }
 
   const notesOf = (score) => (score?.parts?.[0]?.staves || []).flatMap((staff) => staff.measures.flatMap((measure) => (measure.voices || []).flat()));
@@ -97,11 +131,12 @@
       <h2 id="arrange-title">アコーディオン伴奏を作る</h2>
       <p>1段の旋律の下に伴奏を加えます。旋律は変わりません。</p>
       <label>伴奏の型 <select id="arrange-preset"></select></label>
-      <label>コード（小節は | で区切り、小節内の複数コードは空白で区切る。例: C G7 | Am7 | C/E）<textarea id="arrange-chords" rows="3"></textarea></label>
+      <label>コード（小節は | で区切り、小節内の複数コードは空白で区切る。均等でない位置は @拍。例: C G7@4 | Am7 | C/E）<textarea id="arrange-chords" rows="3"></textarea></label>
       <label class="check-row"><input type="checkbox" id="arrange-simplify"> 弾けないコードは近い和音に置き換える</label>
+      <label class="check-row"><input type="checkbox" id="arrange-left-only"> 試聴は左手だけ</label>
+      <label>ベース数（楽器にないボタンのコードは知らせます） <select id="arrange-bass">${[8, 12, 24, 32, 48, 60, 72, 80, 96, 120].map((n) => `<option value="${n}"${n === 120 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       <fieldset><legend>アコーディオン版を一度で作る</legend>
         <p>左手、右手の和音と指番号、ベローの切り返し、レジスターまで付けた版を作ります。コードは譜面のコード記号を使い、なければ旋律から提案します。元に戻すは「元に戻す」で行います。</p>
-        <label>ベース数 <select id="arrange-bass">${[8, 12, 24, 32, 48, 60, 72, 80, 96, 120].map((n) => `<option value="${n}"${n === 120 ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="check-row"><input type="checkbox" id="arrange-rh-chords" checked> 右手の長い音に和音を足す</label>
         <label class="check-row"><input type="checkbox" id="arrange-rh-fingering" checked> 右手の指番号を書く</label>
         <button type="button" id="arrange-edition" class="quiet">版を作る</button>
@@ -112,6 +147,7 @@
         <button type="button" id="arrange-preview" class="quiet">試聴</button>
         <button type="button" id="arrange-stop" class="quiet">停止</button>
         <button type="button" id="arrange-keep" class="quiet">候補に残す</button>
+        <button type="button" id="arrange-compare" class="quiet">型を比べる</button>
         <button value="cancel" class="quiet">閉じる</button>
         <button type="button" id="arrange-apply" class="primary">適用</button>
       </div></form>`;
@@ -132,14 +168,17 @@
       await revert();
     });
 
-    async function candidate() {
-      const result = await host.arrangeScore({ score: getScore(), preset: field('preset').value, chords: parseChords(field('chords').value), simplify: field('simplify').checked });
+    async function candidate(preset = field('preset').value) {
+      const result = await host.arrangeScore({ score: getScore(), preset, chords: parseChords(field('chords').value), simplify: field('simplify').checked, bassButtons: Number(field('bass').value) });
       if (!result.score) throw new Error((result.diagnostics || []).map((item) => item.message || item.code).join(' / ') || '伴奏を作れませんでした');
       return result;
     }
     const replaced = (result) => (result.simplified || []).map((item) => `${item.measure}小節 ${item.from}→${item.to}`).join('、');
     const summary = (result, text) => status(replaced(result) ? `${text}。置き換え: ${replaced(result)}` : text);
-    const explain = (error) => String(error.message || error).replace(/^.*chords-need-simplifying: /, 'この型で弾けないコードがあります（下のチェックで置き換えできます）: ');
+    const explain = (error) =>
+      String(error.message || error)
+        .replace(/^.*chords-need-simplifying: /, 'この型で弾けないコードがあります（下のチェックで置き換えできます）: ')
+        .replace(/^.*chords-outside-instrument\((\d+)\): /, '$1ベースの楽器にボタンがないコードがあります: ');
     const run = (action) => async () => {
       stop();
       status('作成中…');
@@ -150,7 +189,7 @@
       }
     };
     const play = async (result) => {
-      await preview(result.score);
+      await preview(field('left-only').checked ? leftHandOnly(result.score, getScore()) : result.score);
       summary(result, `${result.generated_notes.length}音を追加して再生中`);
     };
     const accept = async (result) => {
@@ -221,6 +260,26 @@
         summary(result, '候補に残しました');
       }),
     );
+    // Up to three patterns that can play these chords, to compare by ear.
+    field('compare').addEventListener('click', async () => {
+      stop();
+      status('作成中…');
+      const made = [];
+      let failure = null;
+      const chosen = field('preset').value;
+      const options = [...field('preset').options].sort((a, b) => Number(b.value === chosen) - Number(a.value === chosen));
+      for (const option of options) {
+        if (made.length === 3) break;
+        try {
+          made.push({ label: `${option.textContent}：${field('chords').value}`, result: await candidate(option.value) });
+        } catch (error) {
+          failure = error;
+        }
+      }
+      kept = made;
+      showKept();
+      status(made.length ? `${made.length}つの型を並べました` : explain(failure || new Error('伴奏を作れませんでした')));
+    });
     field('stop').addEventListener('click', () => {
       stop();
       status('');
@@ -247,5 +306,5 @@
     };
   }
 
-  return { chordName, chordsFromScore, parseChords, removeAccompaniment, install };
+  return { chordName, chordsFromScore, parseChords, leftHandOnly, removeAccompaniment, install };
 });

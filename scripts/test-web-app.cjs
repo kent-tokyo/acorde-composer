@@ -103,12 +103,21 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await arranged.locator('#arrange-preset').selectOption('bass-pulse');
     await arranged.locator('#arrange-chords').fill('C | Am');
     // A chord the preset cannot play is refused until replacing is allowed.
-    await arranged.locator('#arrange-chords').fill('Cmaj7 | Am');
+    await arranged.locator('#arrange-chords').fill('Csus4 | Am');
     await arranged.locator('#arrange-keep').click();
-    await arranged.waitForFunction(() => document.querySelector('#arrange-status').textContent.includes('Cmaj7'));
+    await arranged.waitForFunction(() => document.querySelector('#arrange-status').textContent.includes('Csus4'));
     await arranged.locator('#arrange-simplify').check();
     await arranged.locator('#arrange-keep').click();
     await arranged.waitForFunction(() => document.querySelectorAll('#arrange-candidates li').length === 1);
+    // Several patterns side by side, and a chord the instrument lacks.
+    await arranged.locator('#arrange-chords').fill('C G7@4 | Am');
+    await arranged.locator('#arrange-compare').click();
+    await arranged.waitForFunction(() => document.querySelectorAll('#arrange-candidates li').length === 3);
+    await arranged.locator('#arrange-bass').selectOption('12');
+    await arranged.locator('#arrange-chords').fill('F# | Am');
+    await arranged.locator('#arrange-keep').click();
+    await arranged.waitForFunction(() => document.querySelector('#arrange-status').textContent.includes('12ベースの楽器'));
+    await arranged.locator('#arrange-bass').selectOption('120');
     await arranged.locator('#arrange-chords').fill('C | Am');
     await arranged.locator('#arrange-apply').click();
     await arranged.waitForFunction((count) => document.querySelectorAll('#score svg [data-acorde-kind="note"]').length > count, before, { timeout: 30_000 });

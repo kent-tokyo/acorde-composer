@@ -113,7 +113,8 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
             preset,
             chords,
             simplify,
-        } => arrange(&score, &preset, &chords, simplify),
+            bass_buttons,
+        } => arrange(&score, &preset, &chords, simplify, bass_buttons),
         Request::AccordionEdition {
             score,
             bass_buttons,

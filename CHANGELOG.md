@@ -2,13 +2,22 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
-## Unreleased
+## 2.15.0 — 2026-12-26
+
+- Arranging puts each chord on its beat. Chords written off an even split keep their position, and the chord box takes `@beat` (for example `C G7@4`).
+- With standard bass, diminished, diminished seventh, minor seventh and major seventh chords are played as written, by combining buttons, instead of being replaced by a plain chord.
+- The bass button count now applies to accompaniment patterns too: chords the instrument has no buttons for are listed.
+- Compare patterns side by side ("型を比べる") and listen to the left hand alone.
+
+## 2.14.0 — 2026-12-26
 
 - After the engine restarts, a redraw can no longer be applied as changes on top of a drawing from before the restart.
 - "Update now" no longer switches the files under other open tabs: close them first.
 - Redo no longer skips steps after an arrangement or accordion edition is undone, and undo no longer jumps over edits after very long editing (more than 200 steps).
 - Edits made while a score is being saved stay marked as unsaved, an undo or redo is kept in the autosaved draft, and a save can no longer write one score over the file of another opened meanwhile.
 - Long editing in one tab no longer deletes the autosaved drafts of other tabs, and discarding recovery drafts no longer removes those of tabs that are still open.
+- Acorde 3.6.0: saving keeps a hairpin that starts between two notes, and a hairpin over a full-measure rest no longer moves. Saving no longer adds tuplet marks to hidden gap rests.
+- The saved-notation check no longer warns about a dynamic or hairpin that is written in another bar at the same moment.
 
 ## 2.13.0 — 2026-12-25
 
