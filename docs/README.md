@@ -17,7 +17,7 @@ Choose the shortest document that answers the question. Public claims must match
 - [Release QA](../qa/README.md): 20-scenario result and evidence rules
 - [AI proposal safety](ai-proposal-safety.md): provider and command-review boundary
 - [Demo score](demo-score.md): reproducible multi-voice walkthrough
-- [Formal verification](formal-verification.md): what the TLA+ specifications check
+- [Formal verification](formal-verification.md): what the TLA+ specifications and Lean proofs check
 
 ## Maintainers
 
