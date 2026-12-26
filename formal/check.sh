@@ -35,3 +35,5 @@ tlc Drafts DraftsDiscardsLive fails
 tlc Replace Replace holds
 tlc Replace ReplaceByValue fails
 tlc Replace ReplaceKeepsDropped fails
+tlc Update Update holds
+tlc Update UpdateTakesOver fails

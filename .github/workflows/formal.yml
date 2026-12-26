@@ -11,6 +11,8 @@ on:
       - "src/app/documents.js"
       - "src/app/edit-handlers.js"
       - "src/draft-store.js"
+      - "src/sw.js"
+      - "src/host/app-updates.js"
       - "src/host/browser-host.js"
   push:
     branches: [main]

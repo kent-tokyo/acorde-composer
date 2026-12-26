@@ -26,6 +26,13 @@ export function registerAppUpdates(workerUrl, { serviceWorker = navigator.servic
   serviceWorker.addEventListener('controllerchange', () => {
     if (requested) reload();
   });
+  serviceWorker.addEventListener('message', (event) => {
+    if (event.data !== 'update-blocked') return;
+    requested = false;
+    show('Close the other Composer tabs, then press Update now.');
+  });
+  // Messages are held until asked for when a listener is added this way.
+  serviceWorker.startMessages?.();
   const offer = (worker) => {
     waiting = worker;
     update.hidden = false;
