@@ -41,8 +41,9 @@ self.addEventListener('fetch', (event) => {
       const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
       if (cached) return cached;
       const response = await fetch(request);
-      // The Playground's engines are fetched on first use (see assemble-site.cjs).
-      if (response.ok && /\/playground\/acorde(-analysis)?-wasm\//.test(new URL(request.url).pathname)) {
+      // The Playground's engines and the Chinese and Korean fonts are fetched on
+      // first use (see assemble-site.cjs).
+      if (response.ok && /\/playground\/acorde(-analysis)?-wasm\/|\/fonts\/NotoSans(SC|KR)-/.test(new URL(request.url).pathname)) {
         await cache.put(request, response.clone());
       }
       return response;

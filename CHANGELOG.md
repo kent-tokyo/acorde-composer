@@ -4,6 +4,7 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+- Scores with Chinese or Korean text now show in page view and export to PDF. Their fonts (about 17 MB) are downloaded only when such a score is opened, and are then kept for offline use.
 - Continuous view keeps several lyric verses on their own lines: fewer bars sit on a line when the syllables need the room.
 - Practice can grade what you play on a MIDI keyboard (right, left or both hands): right and wrong notes, early and late ones, and the bars that need work. A pass under 90% is played again at the same speed, and the history keeps the accuracy.
 - Playback of accordion parts follows the register switch marks: the right hand sounds through the reeds the switch opens (octave below, one to three middle reeds, octave above), and the two hands sit to each side. This applies to the built-in sound, not to a loaded SoundFont.

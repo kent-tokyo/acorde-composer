@@ -72,6 +72,26 @@ fn render_current_adaptive(
     Err(last_width_error.unwrap_or_else(|| "adaptive score rendering failed".into()))
 }
 
+/// The text font and the fallback fonts packed one after another in `data`.
+fn split_fonts<'a>(
+    data: &'a [u8],
+    font_bytes: usize,
+    fallback_bytes: &[usize],
+) -> Result<(&'a [u8], Vec<&'a [u8]>), String> {
+    let short = "font data is shorter than its stated lengths";
+    let (font, mut rest) = data.split_at_checked(font_bytes).ok_or(short)?;
+    let mut fallbacks = Vec::new();
+    for &length in fallback_bytes {
+        let (fallback, after) = rest.split_at_checked(length).ok_or(short)?;
+        fallbacks.push(fallback);
+        rest = after;
+    }
+    if !rest.is_empty() {
+        fallbacks.push(rest);
+    }
+    Ok((font, fallbacks))
+}
+
 fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_json::Value, String> {
     match request {
         Request::ExportPdf {
@@ -80,16 +100,15 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
             landscape,
             margin_mm,
             font_bytes,
+            fallback_bytes,
             data,
         } => {
-            let (font, fallback) = data
-                .split_at_checked(font_bytes)
-                .ok_or("font data is shorter than font_bytes")?;
+            let (font, fallbacks) = split_fonts(&data, font_bytes, &fallback_bytes)?;
             export_pdf(
                 &score,
                 print_config(&paper, landscape, margin_mm)?,
                 font,
-                fallback,
+                &fallbacks,
             )
         }
         Request::RenderCurrentPages {
@@ -97,13 +116,12 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
             landscape,
             margin_mm,
             font_bytes,
+            fallback_bytes,
             data,
         } => {
-            let (font, fallback) = data
-                .split_at_checked(font_bytes)
-                .ok_or("font data is shorter than font_bytes")?;
+            let (font, fallbacks) = split_fonts(&data, font_bytes, &fallback_bytes)?;
             let config = print_config(&paper, landscape, margin_mm)?;
-            render_pages(&current_engine(engine)?.score, config, font, fallback)
+            render_pages(&current_engine(engine)?.score, config, font, &fallbacks)
         }
         Request::ArrangementPresets => {
             serde_json::to_value(accordion_preset_capabilities()).map_err(|error| error.to_string())

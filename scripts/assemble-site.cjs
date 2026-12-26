@@ -58,6 +58,9 @@ const appFiles = fs
   // The Playground's engines (about 11 MB) are not part of the first download;
   // the service worker keeps them after the Playground is first opened.
   .filter((file) => !/^playground\/acorde(-analysis)?-wasm\//.test(file))
+  // Nor are the Chinese and Korean fonts (about 17 MB), only used by scores in
+  // those scripts.
+  .filter((file) => !/^fonts\/NotoSans(SC|KR)-/.test(file))
   .sort();
 // Directory URLs are what the browser actually navigates to.
 const precache = ['./', 'playground/', ...appFiles];

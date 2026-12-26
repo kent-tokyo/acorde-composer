@@ -1325,6 +1325,7 @@ fn exports_every_paper_size_as_a_pdf_with_japanese_text() {
                 landscape: paper == "a5",
                 margin_mm: 14.0,
                 font_bytes: text.len(),
+                fallback_bytes: Vec::new(),
                 data: [text.as_slice(), fallback.as_slice()].concat(),
             },
             &mut None,
@@ -1360,7 +1361,7 @@ fn pdf_draws_different_japanese_titles_differently() {
             &score,
             print_config("a4", false, 14.0).unwrap(),
             text,
-            fallback,
+            &[fallback],
         )
         .expect("PDF");
         let pdf = base64::engine::general_purpose::STANDARD
@@ -1594,7 +1595,7 @@ fn page_view_pages_keep_the_addresses_the_editor_needs() {
         &score,
         print_config("a4", false, 10.0).unwrap(),
         include_bytes!("../../src/fonts/NotoSans-Regular.ttf"),
-        include_bytes!("../../src/fonts/NotoSansJP-Regular.ttf"),
+        &[include_bytes!("../../src/fonts/NotoSansJP-Regular.ttf")],
     )
     .expect("pages");
     let page = value["pages"][0].as_str().expect("an SVG page");
@@ -1685,4 +1686,19 @@ fn undo_does_not_skip_edits_dropped_from_a_full_history() {
         assert_eq!(call(serde_json::json!({"op": "undo"}))["ok"], true);
     }
     assert_eq!(call(serde_json::json!({"op": "undo"}))["ok"], false);
+}
+
+#[test]
+fn chinese_and_korean_text_needs_their_fonts_after_the_japanese_one() {
+    let latin = include_bytes!("../../src/fonts/NotoSans-Regular.ttf").as_slice();
+    let japanese = include_bytes!("../../src/fonts/NotoSansJP-Regular.ttf").as_slice();
+    let chinese = include_bytes!("../../src/fonts/NotoSansSC-Regular.ttf").as_slice();
+    let korean = include_bytes!("../../src/fonts/NotoSansKR-Regular.ttf").as_slice();
+    let mut score = Score::new("樱花 벚꽃", 120, 4, 4, 0, 1);
+    score.parts[0].name = "汉字".into();
+    let config = || print_config("a4", false, 14.0).expect("config");
+    assert!(render_pages(&score, config(), latin, &[japanese]).is_err());
+    let rendered = render_pages(&score, config(), latin, &[chinese, japanese, korean])
+        .expect("renders with the wider fonts");
+    assert_eq!(rendered["pages"].as_array().expect("pages").len(), 1);
 }
