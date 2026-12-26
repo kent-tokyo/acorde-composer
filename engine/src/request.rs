@@ -2,6 +2,8 @@
 use acorde_core::{Command, Score};
 use serde::Deserialize;
 
+use crate::import::ImportFormat;
+
 #[derive(Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub(crate) enum Request {
@@ -157,6 +159,13 @@ pub(crate) enum Request {
         #[serde(default)]
         data: Vec<u8>,
     },
+    /// Imports a score from a format Composer does not save back to. See
+    /// [`crate::import`].
+    ImportScoreReport {
+        format: ImportFormat,
+        #[serde(default)]
+        data: Vec<u8>,
+    },
     InspectSoundfont {
         #[serde(default)]
         data: Option<Vec<u8>>,
@@ -217,6 +226,12 @@ pub(crate) fn attach_bytes(request: Request, bytes: Vec<u8>) -> Result<Request, 
         }),
         Request::ParseMxlReport { data } if data.is_empty() => {
             Ok(Request::ParseMxlReport { data: bytes })
+        }
+        Request::ImportScoreReport { format, data } if data.is_empty() => {
+            Ok(Request::ImportScoreReport {
+                format,
+                data: bytes,
+            })
         }
         Request::ExportPdf {
             score,
@@ -287,6 +302,7 @@ pub(crate) fn attach_bytes(request: Request, bytes: Vec<u8>) -> Result<Request, 
         Request::ParseMidi { .. }
         | Request::ParseMidiReport { .. }
         | Request::ParseMxlReport { .. }
+        | Request::ImportScoreReport { .. }
         | Request::DecodeSoundfontSample { .. }
         | Request::InspectSoundfont { .. }
         | Request::PrepareSoundfontPlayback { .. } => Err(CONFLICT.into()),

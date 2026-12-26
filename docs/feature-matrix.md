@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | Score編集 | MuseScore型shell、menu、入力／再生toolbar、新規作成／Export、小節操作、voice 1〜4、3つの主要sidebar、utility panel、part tab、Mixer、workspaceを実装 | command／menu／UI contract tests、`npm run test:workspace` | breve／longa（Acorde #83）、全記譜要素の完全coverage、packaged manual UI QA |
 | 複数voice／staff | fixtureとdevelopment UI E2Eでvoice保持とvoice交換を検証。Acordeは宣言済みstaffとcross-staffをmaterialize | `qa/fixtures/multivoice-ui.musicxml`、`qa/fixtures/notation/cross-staff.musicxml` | v0.2.4 packaged manual E2E、Windows、信頼済み署名artifact、clean machine |
+| 他形式の読み込み | MuseScore（.mscz/.mscx）、Guitar Pro 3〜8、MEI、Humdrum **kern、Plaine & Easieを開き、MusicXMLとして保存 | `lib/formats.test.cjs`、`npm run test:web` | Guitar Pro 6の一部の打楽器、要素ごとの完全round-trip |
 | MusicXML／MIDI／ABC | 入出力とloss diagnosticsを実装。Acorde v2.0.0を利用 | `lib/notation-coverage.test.cjs`、`lib/import-diagnostics.test.cjs` | 汎用corpusと要素ごとの完全round-trip |
 | Playback | oscillatorと検証済みsample PCMを再生 | `lib/audio-backend.test.cjs`、`lib/soundfont-playback.test.cjs` | 長時間・聴感・production asset QA |
 | SoundFont | 検証済みfile pathをengineへ渡して64 MiBまで読み込み（JSON byte配列を経由しない）。sample・resolved-zone boundary | `lib/soundfont-asset.test.cjs`、`lib/soundfont-playback.test.cjs` | 64 MiB超のasset（Acorde #507）と配布license |

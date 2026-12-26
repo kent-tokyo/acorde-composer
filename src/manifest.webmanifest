@@ -1,7 +1,7 @@
 {
   "name": "Acorde Composer",
   "short_name": "Composer",
-  "description": "A local-first score editor for MusicXML, MIDI, and ABC that runs in your browser.",
+  "description": "A local-first score editor for MusicXML, MIDI, ABC, MuseScore, Guitar Pro, MEI and Humdrum files that runs in your browser.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -19,8 +19,14 @@
         "application/vnd.recordare.musicxml+xml": [".musicxml"],
         "application/xml": [".xml"],
         "application/vnd.recordare.musicxml": [".mxl"],
-        "audio/midi": [".mid", ".midi"],
-        "text/vnd.abc": [".abc"]
+        "audio/midi": [".mid", ".midi", ".kar"],
+        "text/vnd.abc": [".abc"],
+        "application/x-musescore": [".mscz"],
+        "application/x-musescore+xml": [".mscx"],
+        "application/x-guitar-pro": [".gp", ".gp3", ".gp4", ".gp5", ".gpx"],
+        "application/mei+xml": [".mei"],
+        "text/x-humdrum": [".krn"],
+        "text/x-plaine-and-easie": [".pae"]
       }
     }
   ]

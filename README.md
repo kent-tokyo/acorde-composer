@@ -1,6 +1,6 @@
 # Acorde Composer
 
-A local-first score editor for MusicXML, MIDI, and ABC that runs in the browser. [`acorde`](https://github.com/kent-tokyo/acorde) is the only music-processing library; it runs as WebAssembly in a Web Worker, and scores never leave your machine.
+A local-first score editor for MusicXML, MIDI, and ABC that runs in the browser. It also opens MuseScore, Guitar Pro, MEI, Humdrum `**kern` and Plaine & Easie files. [`acorde`](https://github.com/kent-tokyo/acorde) is the only music-processing library; it runs as WebAssembly in a Web Worker, and scores never leave your machine.
 
 [Japanese](README_ja.md) · [Chinese](README_zh.md) · **[Open Acorde Composer](https://kent-tokyo.github.io/acorde-composer/app/)** · [Browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
@@ -36,7 +36,7 @@ Keep the original unchanged. See [Choosing and migrating](docs/choosing-and-migr
 ## Development and verification
 
 ```sh
-git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout 6e789a5f636a0a3a3e668cc96862364b8509661e
+git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout bb6fadb86c6661785c32e5d1bd11969636960c4b
 npm ci
 npm start            # builds the engine WASM and the browser host, then serves http://127.0.0.1:5173/
 npm test

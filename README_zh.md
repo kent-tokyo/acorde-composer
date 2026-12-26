@@ -1,6 +1,6 @@
 # Acorde Composer
 
-一款以本地处理为主、在浏览器中运行、支持 MusicXML、MIDI 和 ABC 的乐谱编辑器。音乐处理只使用 [`acorde`](https://github.com/kent-tokyo/acorde)；它以 WebAssembly 形式在 Web Worker 中运行，乐谱数据不会离开本机。
+一款以本地处理为主、在浏览器中运行、支持 MusicXML、MIDI 和 ABC 的乐谱编辑器，也能打开 MuseScore、Guitar Pro、MEI、Humdrum `**kern` 和 Plaine & Easie 文件。音乐处理只使用 [`acorde`](https://github.com/kent-tokyo/acorde)；它以 WebAssembly 形式在 Web Worker 中运行，乐谱数据不会离开本机。
 
 [English](README.md) · [日本語](README_ja.md) · **[打开 Acorde Composer](https://kent-tokyo.github.io/acorde-composer/app/)** · [浏览器 Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
@@ -36,7 +36,7 @@ native VST、生产级 OMR／AI provider、MuseSounds 类内置音源、受信�
 ## 开发与验证
 
 ```sh
-git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout 6e789a5f636a0a3a3e668cc96862364b8509661e
+git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout bb6fadb86c6661785c32e5d1bd11969636960c4b
 npm ci
 npm start            # 构建引擎 WASM 和浏览器宿主，并在 http://127.0.0.1:5173/ 提供服务
 npm test

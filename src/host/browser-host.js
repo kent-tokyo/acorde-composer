@@ -9,6 +9,7 @@ import { createEngineClient } from '../engine/engine-client.js';
 import { registerAppUpdates } from './app-updates.js';
 import { clearRecentFiles, fileFromHandle, pickFile, readRecentFiles, rememberRecentFile, saveFile } from './file-access.js';
 import { musicXmlFromMxl } from './mxl.js';
+import { ALL_EXTENSIONS, IMPORTED, TEXT, detectFormat } from './formats.js';
 import { decodeXml } from './xml-text.js';
 import { createMenuBar, showContextMenu } from './menu.js';
 
@@ -31,7 +32,7 @@ const { withFonts } = require('../../lib/pdf-fonts.cjs');
 const { normalizeShortcutOverrides } = require('../command-registry.js');
 
 const PDF_FILTERS = [{ name: 'PDF', extensions: ['pdf'], mime: 'application/pdf' }];
-const SCORE_FILTERS = [{ name: 'Music score', extensions: ['musicxml', 'xml', 'mxl', 'mid', 'midi', 'abc'] }];
+const SCORE_FILTERS = [{ name: 'Music score', extensions: [...ALL_EXTENSIONS] }];
 const MUSICXML_FILTERS = [{ name: 'MusicXML score', extensions: ['musicxml', 'xml'], mime: 'application/vnd.recordare.musicxml+xml' }];
 const ZIP_FILTERS = [{ name: 'ZIP', extensions: ['zip'], mime: 'application/zip' }];
 const MIDI_FILTERS = [{ name: 'MIDI', extensions: ['mid'], mime: 'audio/midi' }];
@@ -205,27 +206,34 @@ function createPdfFontLoader(scriptUrl) {
     );
 }
 
-// Parses an opened file with the engine operation for its format; `bytes` is set for binary formats.
-async function parseScore(call, { extension, content, bytes }) {
-  const binary = bytes !== null;
-  let report =
-    extension === '.abc'
-      ? await call({ op: 'parse_abc_report', text: content })
-      : extension === '.mxl'
-        ? await call({ op: 'parse_mxl_report' }, bytes)
-        : binary
-          ? await call({ op: 'parse_midi_report' }, bytes)
-          : await call({ op: 'parse_musicxml_report', xml: content });
-  if (!binary && extension !== '.abc') report = addComposerImportWarnings(report, content);
-  return report;
+// Parses an opened file with the engine operation for its format; `bytes` is set
+// for the formats not read as text.
+async function parseScore(call, { format, content, bytes }) {
+  if (IMPORTED.has(format)) return call({ op: 'import_score_report', format }, bytes);
+  if (format === 'abc') return call({ op: 'parse_abc_report', text: content });
+  if (format === 'mxl') return call({ op: 'parse_mxl_report' }, bytes);
+  if (format === 'midi') return call({ op: 'parse_midi_report' }, bytes);
+  return addComposerImportWarnings(await call({ op: 'parse_musicxml_report', xml: content }), content);
 }
 
 // What writing the freshly opened score back would drop; editing is not involved.
-async function checkSaveLosses(call, report, { isMusicXml, extension, content, bytes }) {
-  if (!isMusicXml && extension !== '.mxl') return { report, losses: [] };
+async function checkSaveLosses(call, report, { format, content, bytes }) {
+  // An imported score has no MusicXML to compare with; what matters is that the
+  // MusicXML it will be saved as opens again.
+  if (IMPORTED.has(format)) {
+    try {
+      const written = await call({ op: 'serialize_musicxml', score: report.score });
+      await call({ op: 'parse_musicxml', xml: written });
+      return { report, losses: [] };
+    } catch (error) {
+      const loss = { code: 'composer.fidelity.unreadable', severity: 'Warning', loss_reason: `the MusicXML saved from this score cannot be opened again (${error?.message || error})` };
+      return { report: { ...report, diagnostics: [loss, ...(report.diagnostics || [])] }, losses: [loss] };
+    }
+  }
+  if (format !== 'musicxml' && format !== 'mxl') return { report, losses: [] };
   let losses;
   try {
-    const source = isMusicXml ? content : await musicXmlFromMxl(bytes);
+    const source = format === 'musicxml' ? content : await musicXmlFromMxl(bytes);
     const written = await call({ op: 'serialize_musicxml', score: report.score });
     losses = [...notationLosses(source, written), ...contentChanges(source, written)];
   } catch (error) {
@@ -270,11 +278,11 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
 
   async function openScoreFile(file, handle) {
     assertScoreSize(file.size);
-    const extension = (file.name.match(/\.[^.]+$/)?.[0] || '').toLowerCase();
-    const binary = extension === '.mid' || extension === '.midi' || extension === '.mxl';
-    const bytes = binary ? new Uint8Array(await file.arrayBuffer()) : null;
-    const content = binary ? null : extension === '.abc' ? await file.text() : decodeXml(new Uint8Array(await file.arrayBuffer()));
-    const parsed = await parseScore(call, { extension, content, bytes });
+    const data = new Uint8Array(await file.arrayBuffer());
+    const format = detectFormat(file.name, data);
+    const bytes = TEXT.has(format) ? null : data;
+    const content = !TEXT.has(format) ? null : format === 'abc' ? await file.text() : decodeXml(data);
+    const parsed = await parseScore(call, { format, content, bytes });
     const score = parsed.score;
     // If the new score cannot be drawn, the screen keeps the old one, and the engine must too.
     const previous = engine.sessionScore();
@@ -286,9 +294,9 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
       if (previous) await call({ op: 'load_score', score: previous }).catch(() => {});
       throw error;
     }
-    const isMusicXml = !binary && extension !== '.abc';
+    const isMusicXml = format === 'musicxml';
     // Compared after the score is on screen; Save waits for it.
-    const losses = afterPaint().then(() => checkSaveLosses(call, parsed, { isMusicXml, extension, content, bytes }));
+    const losses = afterPaint().then(() => checkSaveLosses(call, parsed, { format, content, bytes }));
     const id = ++documentId;
     documentHandle = isMusicXml ? handle : null;
     documentModified = documentHandle ? file.lastModified : null;
@@ -300,7 +308,7 @@ function createDocumentSession({ call, engine, onRecentChanged }) {
       documentId: id,
       filePath: file.name,
       content,
-      format: extension === '.abc' ? 'abc' : extension === '.mxl' ? 'mxl' : binary ? 'midi' : 'musicxml',
+      format,
       score,
       report: parsed,
       svg,

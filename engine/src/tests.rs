@@ -1702,3 +1702,32 @@ fn chinese_and_korean_text_needs_their_fonts_after_the_japanese_one() {
         .expect("renders with the wider fonts");
     assert_eq!(rendered["pages"].as_array().expect("pages").len(), 1);
 }
+
+#[test]
+fn imports_the_formats_composer_does_not_save_back() {
+    let mut session = EngineSession::new();
+    let mut import = |format: &str, data: &[u8]| {
+        let request = format!(r#"{{"op":"import_score_report","format":"{format}"}}"#);
+        let response: serde_json::Value =
+            serde_json::from_str(&session.handle_json_with_bytes(&request, data.to_vec()))
+                .expect("response");
+        assert_eq!(response["ok"], true, "{format}: {}", response["error"]);
+        assert_eq!(response["result"]["format"].is_string(), true);
+        let loaded: serde_json::Value =
+            serde_json::from_str(&session.handle_json(r#"{"op":"load_parsed"}"#)).expect("load");
+        assert_eq!(loaded["ok"], true, "{format}");
+    };
+    let fixture = |name: &str| {
+        std::fs::read(format!(
+            "{}/../acorde/tests/fixtures/{name}",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .expect(name)
+    };
+    import("mscz", &fixture("jenny-linds-polka.mscz"));
+    import("mscx", &fixture("interchange_subset.mscx"));
+    import("gp", &fixture("alphatab_guitar_techniques.gp"));
+    import("mei", &fixture("interchange_subset.mei"));
+    import("kern", &fixture("chorale_excerpt.krn"));
+    import("pae", &fixture("incipit_fields.pae"));
+}

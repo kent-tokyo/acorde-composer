@@ -53,17 +53,23 @@
     setMaxPolyphony(value = 128) {
       this.maxPolyphony = Number.isSafeInteger(value) ? Math.max(1, Math.min(512, value)) : 128;
     }
-    enforcePolyphony() {
-      while (this.nodes.size >= this.maxPolyphony) {
-        const oldest = this.nodes.values().next().value;
-        if (!oldest) break;
+    // Every note of a piece is scheduled when playback starts, so the limit is on
+    // the voices sounding together at `when`, not on the voices scheduled.
+    enforcePolyphony(when) {
+      for (;;) {
+        let count = 0;
+        let oldest = null;
+        for (const node of this.nodes) {
+          const { from, to } = node.acordeSpan;
+          if (from > when || to <= when) continue;
+          count += 1;
+          if (!oldest || from < oldest.acordeSpan.from) oldest = node;
+        }
+        if (count < this.maxPolyphony) return;
+        oldest.acordeSpan.to = when;
         try {
-          oldest.stop();
+          oldest.stop(when);
         } catch {}
-        try {
-          oldest.disconnect();
-        } catch {}
-        this.nodes.delete(oldest);
       }
     }
     async setOutputDevice(deviceId = null) {
@@ -99,7 +105,6 @@
         return sides.get(side);
       };
       events.forEach((item) => {
-        this.enforcePolyphony();
         if (item.decoded_sample) {
           this.scheduleDecodedSample(item.decoded_sample, item, start, outputFor(item), channelKey);
           return;
@@ -109,7 +114,8 @@
         // More reeds are louder, but not as loud as their sum.
         const reedScale = 1 / Math.sqrt(reeds.length);
         reeds.forEach((reed, index) => {
-          if (index > 0) this.enforcePolyphony();
+          const from = start + item.time_secs;
+          this.enforcePolyphony(from);
           const oscillator = this.context.createOscillator();
           const gain = this.context.createGain();
           const shaped = !item.is_metronome && !channel.timbre && voice && typeof this.context.createPeriodicWave === 'function' ? voice : null;
@@ -147,6 +153,7 @@
           oscillator.connect(gain).connect(output);
           oscillator.start(start + item.time_secs);
           oscillator.stop(start + item.time_secs + Math.max(0.05, item.duration_secs));
+          oscillator.acordeSpan = { from, to: from + Math.max(0.05, item.duration_secs) };
           this.nodes.add(oscillator);
           oscillator.addEventListener('ended', () => {
             this.nodes.delete(oscillator);
@@ -186,11 +193,11 @@
         }
         if (cacheKey) this.sampleBuffers.set(cacheKey, buffer);
       }
-      this.enforcePolyphony();
       const source = this.context.createBufferSource();
       const gain = this.context.createGain();
       const when = start + Math.max(0, Number(event.time_secs) || 0);
       const duration = Math.max(0.01, Number(event.duration_secs) || frames / sampleRate);
+      this.enforcePolyphony(when);
       const velocity = Math.max(0, Math.min(1, (Number(event.velocity) || 0) / 127));
       const zoneEnvelope = event.sample_envelope && typeof event.sample_envelope === 'object' ? event.sample_envelope : {};
       const envelopeValue = (value, fallback) => (Number.isFinite(Number(value)) ? Number(value) : fallback);
@@ -223,6 +230,7 @@
         if (!this.sustainNodes.has(channelKey)) this.sustainNodes.set(channelKey, new Set());
         this.sustainNodes.get(channelKey).add(source);
       }
+      source.acordeSpan = { from: when, to: sustained ? Infinity : when + duration };
       this.nodes.add(source);
       source.addEventListener('ended', () => {
         this.nodes.delete(source);

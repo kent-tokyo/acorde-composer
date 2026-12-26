@@ -234,6 +234,29 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await wide.waitForFunction(() => document.querySelector('#file-name')?.textContent === 'utf16.musicxml' && document.querySelector('#score [data-acorde-kind="note"]'), null, { timeout: 30_000 });
     await wide.close();
 
+    // The other formats open and draw, whatever the file is called.
+    for (const [fixtureName, shownName] of [
+      ['jenny-linds-polka.mscz', 'polka.mscz'],
+      ['alphatab_guitar_techniques.gp', 'guitar.gp'],
+      ['interchange_subset.mei', 'misnamed.xml'],
+      ['chorale_excerpt.krn', 'chorale.krn'],
+      ['incipit_fields.pae', 'incipit.pae'],
+    ]) {
+      const imported = await context.newPage();
+      imported.on('pageerror', (error) => errors.push(error.message));
+      await imported.goto(`${base}/index.html`);
+      await imported.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
+      const [importChooser] = await Promise.all([imported.waitForEvent('filechooser'), imported.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click()]);
+      await importChooser.setFiles({ name: shownName, mimeType: 'application/octet-stream', buffer: fs.readFileSync(path.join(root, 'acorde/tests/fixtures', fixtureName)) });
+      await imported.waitForFunction((name) => document.querySelector('#file-name')?.textContent === name && document.querySelector('#score [data-acorde-kind="note"]'), shownName, { timeout: 30_000 });
+      // Saving writes new MusicXML.
+      await imported.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
+      const [written] = await Promise.all([imported.waitForEvent('download'), imported.locator('.web-menu-list .web-menu-item', { hasText: /^Save/ }).first().click()]);
+      assert.match(written.suggestedFilename(), /\.musicxml$/);
+      assert.match(fs.readFileSync(await written.path(), 'utf8'), /<score-partwise/);
+      await imported.close();
+    }
+
     // A compressed score reports what saving would change and asks first.
     await reopened.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
     await reopened.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click();
