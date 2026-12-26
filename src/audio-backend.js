@@ -28,13 +28,16 @@
       this.sustainPedals = new Map();
       this.maxPolyphony = 128;
     }
+    // Plays into `context`, which may be an offline one that renders a file.
+    useContext(context) {
+      this.context = context;
+      this.master = context.createGain();
+      this.masterPanner = context.createStereoPanner();
+      this.master.connect(this.masterPanner).connect(context.destination);
+    }
     async resume() {
       this.context ||= new AudioContext();
-      if (!this.master) {
-        this.master = this.context.createGain();
-        this.masterPanner = this.context.createStereoPanner();
-        this.master.connect(this.masterPanner).connect(this.context.destination);
-      }
+      if (!this.master) this.useContext(this.context);
       if (this.outputDeviceId) {
         try {
           await this.setOutputDevice(this.outputDeviceId);

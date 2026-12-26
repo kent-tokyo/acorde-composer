@@ -192,7 +192,7 @@ function installExportDialog() {
     '<form method="dialog" class="export-form"><h2 data-fileio-label="Export">Export</h2><div class="export-layout"><fieldset class="export-targets"><legend data-fileio-label="What to export">What to export</legend><div id="export-target-list" class="export-target-list"></div></fieldset><fieldset class="export-options"><legend data-fileio-label="Export as">Export as</legend><select id="export-format" aria-label="Export format"></select><p id="export-format-description" class="muted"></p><div id="export-page-options" class="export-page-options"><p class="export-subheading" data-fileio-label="Page settings">Page settings</p></div><p id="export-note" class="muted export-note" data-fileio-label="Parts can be exported in every score format except ABC.">Parts can be exported in every score format except ABC.</p></fieldset></div><div class="dialog-actions"><button type="button" id="export-cancel" class="quiet" data-fileio-label="Cancel">Cancel</button><button type="button" id="export-confirm" class="primary" data-fileio-label="Export…">Export…</button></div></form>';
   document.body.append(dialog);
   const format = dialog.querySelector('#export-format');
-  ['Graphics', 'Score'].forEach((group) => {
+  ['Graphics', 'Score', 'Sound'].forEach((group) => {
     const optgroup = document.createElement('optgroup');
     optgroup.dataset.fileioGroup = group;
     optgroup.label = group;
@@ -305,6 +305,7 @@ async function runExport(formatId, partIndex = null) {
   try {
     if (partIndex === null) {
       if (format.id === 'png') return await exportPng();
+      if (format.id === 'wav') return await exportWav();
       if (format.parts) return await saveWrittenScore(format.id, currentScore, currentDocumentStem());
       $({ pdf: 'pdf-save-button', svg: 'svg-save-button', abc: 'abc-save-button' }[format.id])?.click();
       return;

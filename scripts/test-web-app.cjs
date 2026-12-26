@@ -263,6 +263,17 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
       assert.deepEqual(await pitches(again), original, format);
       await again.close();
     }
+    // The audio is as long as the playback and is not silent.
+    await source.evaluate(() => openExportDialog('wav'));
+    const [sound] = await Promise.all([source.waitForEvent('download', { timeout: 60_000 }), source.locator('#export-confirm').click()]);
+    const wav = fs.readFileSync(await sound.path());
+    assert.equal(wav.subarray(0, 4).toString(), 'RIFF');
+    const seconds = (wav.length - 44) / (44100 * 4);
+    const playback = await source.evaluate(async () => Math.max(...(await timedPlaybackEvents(Number(document.querySelector("#bpm-select").value) || null)).filter((item) => !item.is_metronome).map((item) => item.time_secs + item.duration_secs)));
+    assert.ok(Math.abs(seconds - playback - 1) < 0.1, `${seconds}s of audio for ${playback}s of playback`);
+    let peak = 0;
+    for (let at = 44; at < wav.length; at += 2) peak = Math.max(peak, Math.abs(wav.readInt16LE(at)));
+    assert.ok(peak > 500, `peak ${peak}`);
     await source.close();
 
     // The other formats open and draw, whatever the file is called.

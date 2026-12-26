@@ -4,6 +4,10 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.21.0 — 2026-12-26
+
+- Export writes a WAV of the score as it plays (built-in sound or the loaded SoundFont, with the mixer settings, without the metronome), for pieces up to 20 minutes.
+
 ## 2.20.0 — 2026-12-26
 
 - Export adds compressed MusicXML (`.mxl`), MuseScore (`.mscz`), MEI and PNG (one image per page; several pages in one ZIP). MXL, MuseScore and MEI can be written per part and as an all-parts ZIP.

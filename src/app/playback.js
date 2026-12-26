@@ -45,6 +45,48 @@ function stopPlayback() {
   $('play-button').classList.remove('playing');
   setPlayButtonState(false);
 }
+// Each part goes to its own channel, with its instrument and mixer settings.
+function scheduleParts(backend, events, start) {
+  const byPart = new Map();
+  events.forEach((item) => {
+    const partIndex = item.is_metronome ? -1 : item.part_index;
+    if (!byPart.has(partIndex)) byPart.set(partIndex, []);
+    byPart.get(partIndex).push(item);
+  });
+  const hasChannelSolo = Object.values(mixerState.channels).some((channel) => channel?.solo);
+  byPart.forEach((list, partIndex) => {
+    const channel = partIndex < 0 ? {} : { program: currentScore.parts?.[partIndex]?.midi_program, ...(mixerState.channels[partIndex] || {}) };
+    if (mixerState.soloPiano && partIndex > 0) channel.mute = true;
+    if (hasChannelSolo && partIndex >= 0 && !mixerState.channels[partIndex]?.solo) channel.mute = true;
+    backend.schedule(list, start, channel, partIndex);
+  });
+}
+// The events of the whole score (or of `loopRegion`) as they are played, without
+// the metronome.
+async function timedPlaybackEvents(bpm, loopRegion = null) {
+  const timed = await window.acorde.playbackEvents(currentScore, { bpm, loopRegion });
+  return window.AcordeExpression.shaped(currentScore, timed, window.AcordeScoreEditing.noteBeats);
+}
+// Longest sound file written; 20 minutes of stereo is about 200 MB.
+const WAV_LIMIT_SECONDS = 20 * 60;
+// The score as it sounds in playback, rendered to a WAV file.
+async function exportWav() {
+  const bpm = Number($('bpm-select').value) || null;
+  const events = window.AcordeAccordion.voiced(currentScore, (await timedPlaybackEvents(bpm)).filter((item) => !item.is_metronome), window.AcordeScoreEditing.noteBeats);
+  const prepared = await prepareSoundfontEvents(events);
+  const end = prepared.events.reduce((max, item) => Math.max(max, item.time_secs + item.duration_secs), 0);
+  if (!end) throw new Error('この楽譜には鳴らす音がありません');
+  if (end > WAV_LIMIT_SECONDS) throw new Error('20分を超える楽譜は音声にできません');
+  const rate = 44100;
+  // A second more for the last notes to die away.
+  const context = new OfflineAudioContext(2, Math.ceil((end + 1) * rate), rate);
+  const backend = new window.AcordeAudioBackend();
+  backend.useContext(context);
+  backend.setMasterControls(mixerState.master);
+  scheduleParts(backend, prepared.events, 0);
+  const data = window.AcordeWav.encode(await context.startRendering());
+  return window.acorde.saveExport({ suggestedName: `${currentDocumentStem()}.wav`, data, extension: 'wav', description: 'WAV' });
+}
 async function beginPlayback(offset = 0, selection = null, tempoOverride = null, practice = null) {
   if (!currentScore) return;
   stopPlayback();
@@ -53,8 +95,7 @@ async function beginPlayback(offset = 0, selection = null, tempoOverride = null,
   const bpm = tempoOverride || Number($('bpm-select').value) || null;
   const lastMeasure = currentScore.parts[0].staves[0].measures.length - 1;
   const loopRegion = loopEnabled && !selection ? selectedRange || [0, lastMeasure] : null;
-  const timed = await window.acorde.playbackEvents(currentScore, { bpm, loopRegion });
-  const allEvents = window.AcordeExpression.shaped(currentScore, timed, window.AcordeScoreEditing.noteBeats).filter((item) => mixerState.metronome || !item.is_metronome);
+  const allEvents = (await timedPlaybackEvents(bpm, loopRegion)).filter((item) => mixerState.metronome || !item.is_metronome);
   const rangeEvents = selection
     ? allEvents.filter((item) => {
         const measure = Number(item.address?.split(':')[2]);
@@ -94,19 +135,7 @@ async function beginPlayback(offset = 0, selection = null, tempoOverride = null,
     const startMs = performance.now() + (start - audioContext.currentTime + countIn) * 1000;
     practiceTake = { expected: graded, played: [], startMs };
   }
-  const byPart = new Map();
-  soundfontPrepared.events.forEach((item) => {
-    const partIndex = item.is_metronome ? -1 : item.part_index;
-    if (!byPart.has(partIndex)) byPart.set(partIndex, []);
-    byPart.get(partIndex).push(item);
-  });
-  const hasChannelSolo = Object.values(mixerState.channels).some((channel) => channel?.solo);
-  byPart.forEach((events, partIndex) => {
-    const channel = partIndex < 0 ? {} : { program: currentScore.parts?.[partIndex]?.midi_program, ...(mixerState.channels[partIndex] || {}) };
-    if (mixerState.soloPiano && partIndex > 0) channel.mute = true;
-    if (hasChannelSolo && partIndex >= 0 && !mixerState.channels[partIndex]?.solo) channel.mute = true;
-    audioBackend.schedule(events, start, channel, partIndex);
-  });
+  scheduleParts(audioBackend, soundfontPrepared.events, start);
   $('play-button').classList.add('playing');
   setPlayButtonState(true);
   document.querySelector('.transport-progress').classList.add('running');
