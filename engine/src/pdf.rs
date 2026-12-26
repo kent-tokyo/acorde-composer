@@ -44,13 +44,8 @@ pub(crate) fn engrave(
     score: &Score,
     mut config: PrintConfig,
     font: &[u8],
-    fallback: &[u8],
+    fallbacks: &[&[u8]],
 ) -> Result<MeasuredPrintOutput, String> {
-    let fallbacks: &[&[u8]] = if fallback.is_empty() {
-        &[]
-    } else {
-        &[fallback]
-    };
     // Acorde rejects a page whose margins cannot hold the title block or the part
     // labels, so narrow margins are widened just enough for them.
     let extra_title_lines = [&score.metadata.title, &score.metadata.movement_title]
@@ -67,9 +62,9 @@ pub(crate) fn export_pdf(
     score: &Score,
     config: PrintConfig,
     font: &[u8],
-    fallback: &[u8],
+    fallbacks: &[&[u8]],
 ) -> Result<serde_json::Value, String> {
-    let printed = engrave(score, config, font, fallback)?;
+    let printed = engrave(score, config, font, fallbacks)?;
     let pdf = export_print_layout_pdf(&printed.layout, &printed.pages, font)
         .map_err(|error| error.to_string())?;
     let pdf = finish_pdf(&pdf, &score.metadata.title)?;
