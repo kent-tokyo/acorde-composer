@@ -7,6 +7,7 @@ on:
     paths: &paths
       - ".github/workflows/formal.yml"
       - "formal/**"
+      - "engine/src/session.rs"
       - "src/app/documents.js"
       - "src/app/edit-handlers.js"
       - "src/draft-store.js"
