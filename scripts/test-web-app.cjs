@@ -234,6 +234,37 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     await wide.waitForFunction(() => document.querySelector('#file-name')?.textContent === 'utf16.musicxml' && document.querySelector('#score [data-acorde-kind="note"]'), null, { timeout: 30_000 });
     await wide.close();
 
+    // What is exported in another format opens again with the same notes.
+    const source = await context.newPage();
+    source.on('pageerror', (error) => errors.push(error.message));
+    const openInto = async (target, file) => {
+      await target.goto(`${base}/index.html`);
+      await target.locator('.web-menubar .web-menubar-item', { hasText: 'File' }).click();
+      const [chooser] = await Promise.all([target.waitForEvent('filechooser'), target.locator('.web-menu-list .web-menu-item', { hasText: 'Open…' }).first().click()]);
+      await chooser.setFiles(file);
+      await target.waitForFunction(() => document.querySelector('#score [data-acorde-kind="note"]') && !/Untitled/.test(document.querySelector('#file-name').textContent), null, { timeout: 30_000 });
+    };
+    const pitches = (target) => target.evaluate(() => currentScore.parts.flatMap((part) => part.staves.flatMap((staff) => staff.measures.map((measure) => JSON.stringify(measure.voices.flat().filter((note) => !note.is_rest).map((note) => [note.pitches, note.duration]))))));
+    await openInto(source, fixture);
+    const original = await pitches(source);
+    for (const format of ['mxl', 'mscz', 'mei', 'png']) {
+      await source.evaluate((id) => openExportDialog(id), format);
+      const [exported] = await Promise.all([source.waitForEvent('download', { timeout: 60_000 }), source.locator('#export-confirm').click()]);
+      const buffer = fs.readFileSync(await exported.path());
+      if (format === 'png') {
+        assert.match(exported.suggestedFilename(), /\.(png|zip)$/);
+        if (exported.suggestedFilename().endsWith('.png')) assert.equal(buffer.subarray(1, 4).toString(), 'PNG');
+        continue;
+      }
+      assert.ok(exported.suggestedFilename().endsWith(`.${format}`), exported.suggestedFilename());
+      const again = await context.newPage();
+      again.on('pageerror', (error) => errors.push(error.message));
+      await openInto(again, { name: `again.${format}`, mimeType: 'application/octet-stream', buffer });
+      assert.deepEqual(await pitches(again), original, format);
+      await again.close();
+    }
+    await source.close();
+
     // The other formats open and draw, whatever the file is called.
     for (const [fixtureName, shownName] of [
       ['jenny-linds-polka.mscz', 'polka.mscz'],

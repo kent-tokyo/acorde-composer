@@ -34,6 +34,13 @@ const { normalizeShortcutOverrides } = require('../command-registry.js');
 const PDF_FILTERS = [{ name: 'PDF', extensions: ['pdf'], mime: 'application/pdf' }];
 const SCORE_FILTERS = [{ name: 'Music score', extensions: [...ALL_EXTENSIONS] }];
 const MUSICXML_FILTERS = [{ name: 'MusicXML score', extensions: ['musicxml', 'xml'], mime: 'application/vnd.recordare.musicxml+xml' }];
+const EXPORT_TYPES = {
+  mxl: 'application/vnd.recordare.musicxml',
+  mscz: 'application/x-musescore',
+  mei: 'application/mei+xml',
+  png: 'image/png',
+  zip: 'application/zip',
+};
 const ZIP_FILTERS = [{ name: 'ZIP', extensions: ['zip'], mime: 'application/zip' }];
 const MIDI_FILTERS = [{ name: 'MIDI', extensions: ['mid'], mime: 'audio/midi' }];
 const SOUNDFONT_FILTERS = [{ name: 'SoundFont', extensions: ['sf2', 'sf3'] }];
@@ -482,6 +489,13 @@ function installBrowserHost() {
     serializeMusicxmlReport: (score) => call({ op: 'serialize_musicxml_report', score }),
     serializeAbcReport: (score) => call({ op: 'serialize_abc_report', score }),
     serializeMidiReport: (score) => call({ op: 'serialize_midi_report', score }),
+    serializeMsczReport: (score) => call({ op: 'serialize_mscz_report', score }),
+    serializeMeiReport: (score) => call({ op: 'serialize_mei_report', score }),
+    saveExport: async ({ suggestedName, data, extension, description }) => {
+      const mime = EXPORT_TYPES[extension];
+      const content = typeof data === 'string' || data instanceof Blob ? data : toBytes(data);
+      return (await saveFile({ suggestedName, data: content, mime, filters: [{ name: description, extensions: [extension], mime }] }))?.name ?? null;
+    },
     saveMidi: async ({ suggestedName, data }) => (await saveFile({ suggestedName: suggestedName || 'score.mid', data: toBytes(data), mime: 'audio/midi', filters: MIDI_FILTERS }))?.name ?? null,
     saveArchive: async ({ suggestedName, data }) => (await saveFile({ suggestedName: suggestedName || 'parts.zip', data: toBytes(data), mime: 'application/zip', filters: ZIP_FILTERS }))?.name ?? null,
     chooseSoundfont: async () => {

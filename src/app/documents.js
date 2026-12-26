@@ -189,7 +189,7 @@ function installExportDialog() {
   dialog.id = 'export-dialog';
   dialog.className = 'export-dialog';
   dialog.innerHTML =
-    '<form method="dialog" class="export-form"><h2 data-fileio-label="Export">Export</h2><div class="export-layout"><fieldset class="export-targets"><legend data-fileio-label="What to export">What to export</legend><div id="export-target-list" class="export-target-list"></div></fieldset><fieldset class="export-options"><legend data-fileio-label="Export as">Export as</legend><select id="export-format" aria-label="Export format"></select><p id="export-format-description" class="muted"></p><div id="export-page-options" class="export-page-options"><p class="export-subheading" data-fileio-label="Page settings">Page settings</p></div><p id="export-note" class="muted export-note" data-fileio-label="Parts can be exported as MusicXML or MIDI.">Parts can be exported as MusicXML or MIDI.</p></fieldset></div><div class="dialog-actions"><button type="button" id="export-cancel" class="quiet" data-fileio-label="Cancel">Cancel</button><button type="button" id="export-confirm" class="primary" data-fileio-label="Export…">Export…</button></div></form>';
+    '<form method="dialog" class="export-form"><h2 data-fileio-label="Export">Export</h2><div class="export-layout"><fieldset class="export-targets"><legend data-fileio-label="What to export">What to export</legend><div id="export-target-list" class="export-target-list"></div></fieldset><fieldset class="export-options"><legend data-fileio-label="Export as">Export as</legend><select id="export-format" aria-label="Export format"></select><p id="export-format-description" class="muted"></p><div id="export-page-options" class="export-page-options"><p class="export-subheading" data-fileio-label="Page settings">Page settings</p></div><p id="export-note" class="muted export-note" data-fileio-label="Parts can be exported in every score format except ABC.">Parts can be exported in every score format except ABC.</p></fieldset></div><div class="dialog-actions"><button type="button" id="export-cancel" class="quiet" data-fileio-label="Cancel">Cancel</button><button type="button" id="export-confirm" class="primary" data-fileio-label="Export…">Export…</button></div></form>';
   document.body.append(dialog);
   const format = dialog.querySelector('#export-format');
   ['Graphics', 'Score'].forEach((group) => {
@@ -264,24 +264,48 @@ function openExportDialog(formatId = null) {
   if (!dialog.open) dialog.showModal();
   dialog.querySelector('#export-format')?.focus();
 }
+// The score formats that can be written for the whole score or for one part.
+async function writtenScore(formatId, score) {
+  if (formatId === 'musicxml' || formatId === 'mxl') {
+    const report = await window.acorde.serializeMusicxmlReport(score);
+    return { report, extension: formatId, data: formatId === 'mxl' ? await window.AcordeZip.mxl(report.output) : report.output };
+  }
+  const write = { midi: 'serializeMidiReport', mscz: 'serializeMsczReport', mei: 'serializeMeiReport' }[formatId];
+  const report = await window.acorde[write](score);
+  return { report, extension: formatId === 'midi' ? 'mid' : formatId, data: report.output };
+}
+async function saveWrittenScore(formatId, score, stem) {
+  const { report, extension, data } = await writtenScore(formatId, score);
+  showDiagnostics(report);
+  const suggestedName = `${stem}.${extension}`;
+  if (formatId === 'musicxml') await window.acorde.saveScore({ suggestedName, content: data });
+  else if (formatId === 'midi') await window.acorde.saveMidi({ suggestedName, data });
+  else await window.acorde.saveExport({ suggestedName, data, extension, description: window.AcordeFileIo.exportFormat(formatId).label });
+}
+// One PNG per print page; several pages go in one ZIP.
+async function exportPng() {
+  const sizes = { a4: 'A4', letter: 'Letter', a3: 'A3', compact: 'A5' };
+  const margins = { standard: 0.4, narrow: 0.2, wide: 0.7 };
+  const pages = await window.acorde.renderCurrentPages({
+    pageSize: sizes[$('page-preset')?.value] || 'A4',
+    landscape: $('page-orientation')?.value === 'landscape',
+    margin: margins[$('page-margin')?.value] || 0.4,
+  });
+  const images = [];
+  for (const page of pages) images.push(await window.AcordePng.fromSvg(page));
+  const stem = currentDocumentStem();
+  if (images.length === 1) return window.acorde.saveExport({ suggestedName: `${stem}.png`, data: images[0], extension: 'png', description: 'PNG' });
+  const files = images.map((data, index) => ({ name: `${stem} ${index + 1}.png`, data }));
+  return window.acorde.saveExport({ suggestedName: `${stem} - pages.zip`, data: window.AcordeZip.zip(files), extension: 'zip', description: 'ZIP' });
+}
 async function runExport(formatId, partIndex = null) {
   const model = window.AcordeFileIo;
   if (!model || !currentScore) return;
   const format = model.exportFormat(formatId);
   try {
     if (partIndex === null) {
-      if (format.id === 'musicxml') {
-        const report = await window.acorde.serializeMusicxmlReport(currentScore);
-        showDiagnostics(report);
-        await window.acorde.saveScore({ suggestedName: `${currentDocumentStem()}.musicxml`, content: report.output });
-        return;
-      }
-      if (format.id === 'midi') {
-        const report = await window.acorde.serializeMidiReport(currentScore);
-        showDiagnostics(report);
-        await window.acorde.saveMidi({ suggestedName: `${currentDocumentStem()}.mid`, data: report.output });
-        return;
-      }
+      if (format.id === 'png') return await exportPng();
+      if (format.parts) return await saveWrittenScore(format.id, currentScore, currentDocumentStem());
       $({ pdf: 'pdf-save-button', svg: 'svg-save-button', abc: 'abc-save-button' }[format.id])?.click();
       return;
     }
@@ -289,35 +313,26 @@ async function runExport(formatId, partIndex = null) {
     if (partIndex === 'all-parts') return await exportAllParts(format.id);
     const part = await window.acorde.extractPart(currentScore, partIndex);
     const stem = model.safeFileStem(`${currentDocumentStem()} - ${part.parts?.[0]?.name || `Part ${partIndex + 1}`}`);
-    if (format.id === 'musicxml') {
-      const report = await window.acorde.serializeMusicxmlReport(part);
-      showDiagnostics(report);
-      await window.acorde.saveScore({ suggestedName: `${stem}.musicxml`, content: report.output });
-    }
-    if (format.id === 'midi') {
-      const report = await window.acorde.serializeMidiReport(part);
-      showDiagnostics(report);
-      await window.acorde.saveMidi({ suggestedName: `${stem}.mid`, data: report.output });
-    }
+    await saveWrittenScore(format.id, part, stem);
   } catch (error) {
     uiAlert(`書き出せませんでした: ${userFacingError(error)}`);
   }
 }
 // One file per part, in one archive.
 async function exportAllParts(formatId) {
-  const midi = formatId === 'midi';
   const stems = [];
   const files = [];
   const diagnostics = [];
+  let extension = formatId;
   for (const [index, source] of currentScore.parts.entries()) {
-    const part = await window.acorde.extractPart(currentScore, index);
-    const report = midi ? await window.acorde.serializeMidiReport(part) : await window.acorde.serializeMusicxmlReport(part);
+    const written = await writtenScore(formatId, await window.acorde.extractPart(currentScore, index));
+    extension = written.extension;
     stems.push(window.AcordeFileIo.safeFileStem(`${currentDocumentStem()} - ${source.name || `Part ${index + 1}`}`));
-    files.push({ data: report.output });
-    diagnostics.push(...(report.diagnostics || []));
+    files.push({ data: written.data });
+    diagnostics.push(...(written.report.diagnostics || []));
   }
-  showDiagnostics({ format: midi ? 'midi' : 'musicxml', diagnostics });
-  const names = window.AcordeZip.uniqueNames(stems, midi ? 'mid' : 'musicxml');
+  showDiagnostics({ format: formatId, diagnostics });
+  const names = window.AcordeZip.uniqueNames(stems, extension);
   const data = window.AcordeZip.zip(files.map((file, index) => ({ name: names[index], data: file.data })));
   await window.acorde.saveArchive({ suggestedName: `${currentDocumentStem()} - parts.zip`, data });
 }

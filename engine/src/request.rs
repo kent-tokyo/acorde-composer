@@ -148,6 +148,12 @@ pub(crate) enum Request {
     SerializeMidiReport {
         score: Score,
     },
+    SerializeMsczReport {
+        score: Score,
+    },
+    SerializeMeiReport {
+        score: Score,
+    },
     ParseMusicxmlReport {
         xml: String,
     },

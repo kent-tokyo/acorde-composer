@@ -30,7 +30,27 @@
     return new Uint8Array(view.buffer);
   }
 
-  // `files` are { name, data } with data as a string or bytes.
+  async function deflate(bytes) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  // A compressed MusicXML (.mxl) file holding `xml`.
+  async function mxl(xml) {
+    const container = '<?xml version="1.0" encoding="UTF-8"?>\n<container><rootfiles><rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>\n';
+    const files = [
+      { name: 'META-INF/container.xml', data: container },
+      { name: 'score.musicxml', data: xml },
+    ];
+    for (const file of files) {
+      const plain = new TextEncoder().encode(file.data);
+      Object.assign(file, { data: await deflate(plain), crc: crc32(plain), size: plain.length });
+    }
+    return zip(files);
+  }
+
+  // `files` are { name, data } with data as a string or bytes. Data that is
+  // already deflated comes with the `crc` and `size` of what it unpacks to.
   function zip(files) {
     const encoder = new TextEncoder();
     const chunks = [];
@@ -43,12 +63,12 @@
       const common = [
         [2, 20],
         [2, 0x0800],
-        [2, 0],
+        [2, file.size === undefined ? 0 : 8],
         [2, 0],
         [2, 0x21],
-        [4, crc32(data)],
+        [4, file.crc ?? crc32(data)],
         [4, data.length],
-        [4, data.length],
+        [4, file.size ?? data.length],
         [2, name.length],
         [2, 0],
       ];
@@ -87,5 +107,5 @@
     });
   }
 
-  return { zip, crc32, uniqueNames };
+  return { zip, mxl, crc32, uniqueNames };
 });
