@@ -22,6 +22,9 @@ python3 -I scripts/competitor-compare/roundtrip.py <corpus_dir> <out_dir>   # pa
 python3 -I scripts/competitor-compare/summarize.py <out_dir>/results.json
 python3 -I scripts/competitor-compare/speed.py qa/fixtures/performance/*.musicxml
 node scripts/competitor-compare/osmd.cjs qa/fixtures/performance/100-measures.musicxml
+node scripts/competitor-compare/engraving.cjs <out_dir> <file.xml>...   # page PNGs: Composer and MuseScore 3
 ```
 
 `features.py` extracts tool-neutral features from each file: notes (onset, pitch, duration), rests, ties, slurs, articulations, ornaments, lyrics, harmony, dynamics, words, tempo, key, time, clef, repeats, endings, beams, tuplets and technical marks. Parts and measures are matched by order. A feature counts as kept only when the reparsed file has the same feature at the same place. Positions are snapped to 1/192 of a quarter, a clef at the end of a bar counts as the next bar's, and a tempo repeated in every part counts once; set `STRICT=1` to compare as written. Verovio has no MusicXML writer, so it appears only in `speed.py`.
+
+`engraving.cjs` needs the web build (`npm run build:web -- --with-engine`) and Playwright's Chromium.
