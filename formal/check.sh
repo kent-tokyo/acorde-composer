@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Model-check the TLA+ specifications.
+# Model-check the TLA+ specifications and check the Lean proofs.
 #
 #   TLA2TOOLS_JAR=/path/to/tla2tools.jar formal/check.sh
 #
-# Needs Java. TLA+ tools 1.7.4, the same as acorde.
+# Needs Java, TLA+ tools 1.7.4 and `lake` (the version in lean/lean-toolchain),
+# the same as acorde.
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${TLA2TOOLS_JAR:?set TLA2TOOLS_JAR to tla2tools.jar}"
@@ -39,3 +40,21 @@ tlc Update Update holds
 tlc Update UpdateTakesOver fails
 tlc Engine Engine holds
 tlc Engine EngineReusesRevisions fails
+
+cd lean
+lake build
+# Only Lean's three standard axioms: no `sorry`, no axiom of our own.
+lake env lean Axioms.lean | tee "$work/axioms.log"
+[[ $(grep -c "depends on axioms\|does not depend" "$work/axioms.log") == $(grep -c '^#print axioms' Axioms.lean) ]]
+if sed 's/.*depends on axioms: //' "$work/axioms.log" | grep -oE '[A-Za-z_][A-Za-z0-9_.]*' |
+  grep -vxE 'propext|Classical\.choice|Quot\.sound'; then
+  echo "FAILED: unexpected axiom" >&2
+  exit 1
+fi
+if grep -rnwE 'sorry|axiom|native_decide' --include='*.lean' --exclude=Axioms.lean --exclude-dir=.lake .; then
+  echo "FAILED: unproved statement" >&2
+  exit 1
+fi
+lake exe vectors >"$work/vectors.txt"
+diff -u ../../qa/formal-vectors.txt "$work/vectors.txt"
+echo "ok: Lean proofs and vectors"

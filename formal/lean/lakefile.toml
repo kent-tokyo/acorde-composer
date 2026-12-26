@@ -1,0 +1,9 @@
+name = "composer_formal"
+defaultTargets = ["Composer", "vectors"]
+
+[[lean_lib]]
+name = "Composer"
+
+[[lean_exe]]
+name = "vectors"
+root = "Vectors"
