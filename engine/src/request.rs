@@ -17,6 +17,9 @@ pub(crate) enum Request {
         chords: Vec<String>,
         #[serde(default)]
         simplify: bool,
+        /// Refuse chords this instrument size has no buttons for.
+        #[serde(default)]
+        bass_buttons: Option<u16>,
     },
     /// A complete accordion edition of a one-staff melody in one step: left
     /// hand, right-hand chords and fingering, bellows and register.

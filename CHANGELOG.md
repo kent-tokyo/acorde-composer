@@ -2,6 +2,13 @@
 
 This file records user-visible releases and the current development delta. Detailed commit-by-commit history is available in Git.
 
+## 2.15.0 — 2026-12-26
+
+- Arranging puts each chord on its beat. Chords written off an even split keep their position, and the chord box takes `@beat` (for example `C G7@4`).
+- With standard bass, diminished, diminished seventh, minor seventh and major seventh chords are played as written, by combining buttons, instead of being replaced by a plain chord.
+- The bass button count now applies to accompaniment patterns too: chords the instrument has no buttons for are listed.
+- Compare patterns side by side ("型を比べる") and listen to the left hand alone.
+
 ## 2.14.0 — 2026-12-26
 
 - Acorde 3.6.0: saving keeps a hairpin that starts between two notes, and a hairpin over a full-measure rest no longer moves. Saving no longer adds tuplet marks to hidden gap rests.
