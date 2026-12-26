@@ -4,6 +4,9 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.18.0 — 2026-12-26
+
+- Playback keeps a crescendo or diminuendo going inside held notes, and an accordion note held across a bellows change dips where the bellows turn (built-in sound).
 ## 2.17.0 — 2026-12-26
 
 - Copying a chord pastes every note of it, and transposing a selected chord moves all of them.

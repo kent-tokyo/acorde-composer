@@ -53,7 +53,8 @@ async function beginPlayback(offset = 0, selection = null, tempoOverride = null,
   const bpm = tempoOverride || Number($('bpm-select').value) || null;
   const lastMeasure = currentScore.parts[0].staves[0].measures.length - 1;
   const loopRegion = loopEnabled && !selection ? selectedRange || [0, lastMeasure] : null;
-  const allEvents = (await window.acorde.playbackEvents(currentScore, { bpm, loopRegion })).filter((item) => mixerState.metronome || !item.is_metronome);
+  const timed = await window.acorde.playbackEvents(currentScore, { bpm, loopRegion });
+  const allEvents = window.AcordeExpression.shaped(currentScore, timed, window.AcordeScoreEditing.noteBeats).filter((item) => mixerState.metronome || !item.is_metronome);
   const rangeEvents = selection
     ? allEvents.filter((item) => {
         const measure = Number(item.address?.split(':')[2]);
