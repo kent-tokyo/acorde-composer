@@ -40,6 +40,7 @@ function commandHistoryText(command) {
     toggle_articulation: 'Toggle articulation',
     toggle_slur: 'Toggle slur',
     toggle_tie: 'Toggle tie',
+    transpose_staff_region: 'Transpose bars',
   };
   const target = command.measure_index === undefined ? '' : ` · measure ${command.measure_index + 1}`;
   return `${labels[command.type] || command.type}${target}`;
@@ -102,15 +103,30 @@ function pitchFromMidi(midi) {
   const [step, alter] = names[Math.max(0, Math.min(127, midi)) % 12];
   return { step, octave: Math.floor(midi / 12) - 1, alter };
 }
+// The bars picked with Shift+click or Select All, on the staff being edited.
+function rangeTarget() {
+  if (!currentScore || !selectedRange) return null;
+  const part = selectedAddress?.part ?? activePartIndex;
+  const staff = selectedAddress?.staff ?? Number($('staff-select')?.value || 0);
+  return { part, staff, from: selectedRange[0], to: selectedRange[1] };
+}
+function transposedPitch(pitch, semitones) {
+  const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[pitch.step];
+  return pitchFromMidi((pitch.octave + 1) * 12 + base + pitch.alter + semitones);
+}
 async function transposeSelected(semitones) {
+  const range = rangeTarget();
+  if (range) {
+    const command = { type: 'transpose_staff_region', part_index: range.part, staff_index: range.staff, start_measure: range.from, end_measure: range.to + 1, semitones, target: 'written' };
+    await attempt('音高を変更できませんでした', () => applyCommand(command, 'TransposeRange'));
+    return;
+  }
   if (!currentScore || !selectedAddress) return;
   const address = selectedAddress;
   const item = noteAt(address);
   if (!item || item.is_rest || !item.pitches?.[0]) return;
-  const pitch = item.pitches[0];
-  const base = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[pitch.step];
-  const midi = (pitch.octave + 1) * 12 + base + pitch.alter + semitones;
-  const command = window.AcordeNoteEntry.repitch(currentScore, address, pitchFromMidi(midi));
+  const notes = voiceAt(address).map((note, index) => (index === address.note ? { ...note, pitches: note.pitches.map((pitch) => ({ ...pitch, ...transposedPitch(pitch, semitones) })) } : note));
+  const command = { type: 'paste_voice', part_index: address.part, staff_index: address.staff, measure_index: address.measure, voice_index: address.voice, notes };
   await attempt('音高を変更できませんでした', () => applyCommand(command, 'TransposeNote'));
 }
 async function openTransposeDialog() {
@@ -119,7 +135,7 @@ async function openTransposeDialog() {
     ja: '選択した音符を半音単位で移調（-48〜48）',
     zh: '按半音移调所选音符（-48 到 48）',
   };
-  if (!selectedNoteData()?.pitch) return uiAlert(language === 'ja' ? '移調する音符を選択してください。' : language === 'zh' ? '请选择要移调的音符。' : 'Select a note to transpose.');
+  if (!rangeTarget() && !selectedNoteData()?.pitch) return uiAlert(language === 'ja' ? '移調する音符を選択してください。' : language === 'zh' ? '请选择要移调的音符。' : 'Select a note to transpose.');
   const value = await uiPrompt(prompts[language] || prompts.en, '1');
   if (value === null) return;
   const semitones = Number(value);
@@ -149,6 +165,12 @@ async function deleteSelected() {
     });
     return;
   }
+  const range = rangeTarget();
+  if (range) {
+    const commands = window.AcordeNoteEntry.clearRange(currentScore, range.part, range.staff, range.from, range.to, window.AcordeScoreEditing.noteBeats, () => crypto.randomUUID());
+    await applyCommandsInBatches(commands, 'ClearRange');
+    return;
+  }
   if (!selectedAddress) return;
   const address = selectedAddress;
   const { part, staff, measure, voice } = address;
@@ -167,6 +189,7 @@ function selectedNoteData() {
   if (!item) return null;
   return {
     pitch: item.is_rest ? null : item.pitches?.[0] || null,
+    chord: item.is_rest ? [] : (item.pitches || []).slice(1),
     duration: String(item.duration || 'Quarter').toLowerCase(),
     dot_count: item.dot_count || 0,
     is_rest: Boolean(item.is_rest),
@@ -182,8 +205,9 @@ async function copySelected() {
     $('score').setAttribute('aria-label', 'Measure text copied');
     return;
   }
-  if (selectedRange && selectedAddress) {
-    const bars = window.AcordeNoteEntry.copyRange(currentScore, selectedAddress.part, selectedAddress.staff, ...selectedRange);
+  const range = rangeTarget();
+  if (range) {
+    const bars = window.AcordeNoteEntry.copyRange(currentScore, range.part, range.staff, range.from, range.to);
     await window.acorde.clipboardWrite(JSON.stringify({ format: 'acorde-composer-measures', version: 1, bars }));
     $('score').setAttribute('aria-label', `${bars.length} measures copied`);
     return;
@@ -232,11 +256,22 @@ async function pasteNote() {
     ...target,
     index: window.AcordeNoteEntry.insertionIndex(voice, target.note),
     pitch: note.is_rest ? null : note.pitch,
+    chord: Array.isArray(note.chord) ? note.chord : [],
     duration: engineDuration(value),
     dot_count: Number(note.dot_count) || 0,
     tuplet: note.tuplet || null,
   };
   await writeNote(entry, 'PasteNote');
+}
+// Writes a copy of the selected bars right after them and selects the copy.
+async function repeatSelection() {
+  if (!currentScore) return;
+  const range = rangeTarget() || (selectedAddress && { part: selectedAddress.part, staff: selectedAddress.staff, from: selectedAddress.measure, to: selectedAddress.measure });
+  if (!range) return uiAlert(editingText('selectMeasures'));
+  const bars = window.AcordeNoteEntry.copyRange(currentScore, range.part, range.staff, range.from, range.to);
+  const commands = window.AcordeNoteEntry.pasteRange(currentScore, { part: range.part, staff: range.staff, measure: range.to + 1 }, bars, () => crypto.randomUUID());
+  if (!commands) return uiAlert('拍子が違う小節には貼り付けできません。');
+  await applyCommandsInBatches(commands, 'RepeatSelection');
 }
 async function applyTupletValue(value) {
   if (!currentScore || !selectedAddress || value === '') return;
