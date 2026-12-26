@@ -117,6 +117,7 @@ impl EngineSession {
                         | Request::ParseAbcReport { .. }
                         | Request::ParseMidiReport { .. }
                         | Request::ParseMxlReport { .. }
+                        | Request::ImportScoreReport { .. }
                 );
                 let result = if matches!(request, Request::LoadParsed) {
                     let score = self.parsed.take().ok_or("no parsed score to load")?;

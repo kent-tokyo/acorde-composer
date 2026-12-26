@@ -1,6 +1,6 @@
 # Acorde Composer
 
-MusicXML、MIDI、ABCに対応する、ローカル処理中心の、ブラウザで動く楽譜編集アプリです。音楽処理には[`acorde`](https://github.com/kent-tokyo/acorde)だけを使い、WebAssemblyとしてWeb Worker内で動かします。楽譜データは外部に送信されません。
+MusicXML、MIDI、ABCに対応する、ローカル処理中心の、ブラウザで動く楽譜編集アプリです。MuseScore、Guitar Pro、MEI、Humdrum `**kern`、Plaine & Easieのファイルも開けます。音楽処理には[`acorde`](https://github.com/kent-tokyo/acorde)だけを使い、WebAssemblyとしてWeb Worker内で動かします。楽譜データは外部に送信されません。
 
 [English](README.md) · [中文](README_zh.md) · **[Acorde Composerを開く](https://kent-tokyo.github.io/acorde-composer/app/)** · [ブラウザ版Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
@@ -36,7 +36,7 @@ native VST、実運用OMR／AIプロバイダー、MuseSounds相当の同梱音�
 ## 開発と検証
 
 ```sh
-git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout 6e789a5f636a0a3a3e668cc96862364b8509661e
+git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout bb6fadb86c6661785c32e5d1bd11969636960c4b
 npm ci
 npm start            # エンジンのWASMとブラウザホストをビルドし、http://127.0.0.1:5173/ で配信
 npm test

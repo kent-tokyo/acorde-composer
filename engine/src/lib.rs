@@ -18,6 +18,7 @@ use acorde_soundfont::{
 };
 
 mod arrange;
+mod import;
 mod instrument;
 mod pages;
 mod patch;
@@ -336,6 +337,10 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
         }
         Request::ParseMxlReport { data } => {
             serde_json::to_value(parse_mxl_with_report(&data).map_err(|error| error.to_string())?)
+                .map_err(|error| error.to_string())
+        }
+        Request::ImportScoreReport { format, data } => {
+            serde_json::to_value(import::import_score(format, &data)?)
                 .map_err(|error| error.to_string())
         }
         Request::InspectSoundfont {

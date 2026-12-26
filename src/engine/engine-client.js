@@ -28,7 +28,7 @@ export function applyScorePatch(previous, { patch, score }) {
 // Ops whose result is the score the engine session now holds.
 const SESSION_OPS = new Set(['load_score', 'replace_score', 'apply_command', 'undo', 'redo']);
 // Ops whose result carries a parsed score that `load_parsed` can load.
-const PARSE_OPS = new Set(['parse_musicxml_report', 'parse_abc_report', 'parse_midi_report', 'parse_mxl_report']);
+const PARSE_OPS = new Set(['parse_musicxml_report', 'parse_abc_report', 'parse_midi_report', 'parse_mxl_report', 'import_score_report']);
 
 export function createEngineClient({ workerUrl, WorkerImpl = globalThis.Worker, timeoutMs = null } = {}) {
   if (!workerUrl) throw new TypeError('engine worker URL is required');

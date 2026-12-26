@@ -6,7 +6,7 @@ publish = false
 
 [dependencies]
 acorde-core = { version = "=3.6.0", path = "../acorde/crates/core", features = ["unstable-arrangement"] }
-acorde-io = { version = "=3.6.0", path = "../acorde/crates/io", default-features = false, features = ["musicxml", "midi", "abc"] }
+acorde-io = { version = "=3.6.0", path = "../acorde/crates/io", default-features = false, features = ["musicxml", "midi", "abc", "mscz", "mei", "gp", "humdrum", "pae"] }
 acorde-layout = { version = "=3.6.0", path = "../acorde/crates/layout" }
 acorde-pdf = { version = "=3.6.0", path = "../acorde/crates/pdf", features = ["measured-print"] }
 acorde-render-svg = { version = "=3.6.0", path = "../acorde/crates/render-svg", features = ["font-metrics"] }
