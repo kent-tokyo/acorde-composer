@@ -1731,3 +1731,24 @@ fn imports_the_formats_composer_does_not_save_back() {
     import("kern", &fixture("chorale_excerpt.krn"));
     import("pae", &fixture("incipit_fields.pae"));
 }
+
+#[test]
+fn exports_musescore_and_mei_that_import_again() {
+    let mut session = EngineSession::new();
+    let score = acorde_io::parse_musicxml(FIXTURE).expect("fixture");
+    for (op, format) in [("serialize_mscz_report", "mscz"), ("serialize_mei_report", "mei")] {
+        let request = serde_json::json!({ "op": op, "score": score }).to_string();
+        let response: serde_json::Value =
+            serde_json::from_str(&session.handle_json(&request)).expect("response");
+        assert_eq!(response["ok"], true, "{format}: {}", response["error"]);
+        let output = &response["result"]["output"];
+        let data = match output.as_str() {
+            Some(text) => text.as_bytes().to_vec(),
+            None => serde_json::from_value(output.clone()).expect("bytes"),
+        };
+        let request = format!(r#"{{"op":"import_score_report","format":"{format}"}}"#);
+        let imported: serde_json::Value =
+            serde_json::from_str(&session.handle_json_with_bytes(&request, data)).expect("import");
+        assert_eq!(imported["ok"], true, "{format}: {}", imported["error"]);
+    }
+}

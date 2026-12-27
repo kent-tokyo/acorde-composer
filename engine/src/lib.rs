@@ -7,7 +7,8 @@ use acorde_core::{
 use acorde_io::{
     parse_abc_with_report, parse_midi, parse_midi_with_report, parse_musicxml,
     parse_musicxml_with_report, parse_mxl_with_report, serialize_abc_with_report, serialize_midi,
-    serialize_midi_with_report, serialize_musicxml, serialize_musicxml_with_report,
+    serialize_mei_with_report, serialize_midi_with_report, serialize_mscz_with_report,
+    serialize_musicxml, serialize_musicxml_with_report,
 };
 use acorde_layout::{LayoutConfig, compute_layout};
 use acorde_render_svg::{SvgRenderOptions, render_svg, render_svg_metadata};
@@ -325,6 +326,14 @@ fn handle(request: Request, engine: &mut Option<ScoreEngine>) -> Result<serde_js
         .map_err(|error| error.to_string()),
         Request::SerializeMidiReport { score } => serde_json::to_value(
             serialize_midi_with_report(&score).map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string()),
+        Request::SerializeMsczReport { score } => serde_json::to_value(
+            serialize_mscz_with_report(&score).map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string()),
+        Request::SerializeMeiReport { score } => serde_json::to_value(
+            serialize_mei_with_report(&score).map_err(|error| error.to_string())?,
         )
         .map_err(|error| error.to_string()),
         Request::ParseMusicxmlReport { xml } => serde_json::to_value(

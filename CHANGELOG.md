@@ -4,6 +4,11 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.20.0 — 2026-12-26
+
+- Export adds compressed MusicXML (`.mxl`), MuseScore (`.mscz`), MEI and PNG (one image per page; several pages in one ZIP). MXL, MuseScore and MEI can be written per part and as an all-parts ZIP.
+- Checked on 824 MusicXML scores: after export and reopening, pitches and note values were unchanged in 823 (MuseScore) and 822 (MEI). Other notation was not compared.
+
 ## 2.19.0 — 2026-12-26
 
 - Composer opens MuseScore (`.mscz`, `.mscx`), Guitar Pro 3–8 (`.gp3`, `.gp4`, `.gp5`, `.gpx`, `.gp`), MEI, Humdrum `**kern` and Plaine & Easie files, and `.kar` MIDI. The format is recognised by content, so a misnamed file still opens. Saving writes new MusicXML and leaves the original as it was; what could not be imported is listed in the diagnostics.
