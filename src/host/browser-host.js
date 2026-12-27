@@ -39,6 +39,7 @@ const EXPORT_TYPES = {
   mscz: 'application/x-musescore',
   mei: 'application/mei+xml',
   png: 'image/png',
+  wav: 'audio/wav',
   zip: 'application/zip',
 };
 const ZIP_FILTERS = [{ name: 'ZIP', extensions: ['zip'], mime: 'application/zip' }];
