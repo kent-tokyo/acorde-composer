@@ -91,7 +91,13 @@ pub(crate) fn export_pdf(
     fallbacks: &[&[u8]],
 ) -> Result<serde_json::Value, String> {
     let printed = engrave(score, config, font, fallbacks)?;
-    let pdf = export_print_layout_pdf(&printed.layout, &printed.pages, font)
+    // The pages hold their text as outlines; the backend still wants a font, and takes
+    // only TrueType, not the CFF outlines of an OpenType text font.
+    let truetype = std::iter::once(font)
+        .chain(fallbacks.iter().copied())
+        .find(|font| !font.starts_with(b"OTTO"))
+        .unwrap_or(font);
+    let pdf = export_print_layout_pdf(&printed.layout, &printed.pages, truetype)
         .map_err(|error| error.to_string())?;
     let pdf = finish_pdf(&pdf, &score.metadata.title)?;
     Ok(serde_json::json!({

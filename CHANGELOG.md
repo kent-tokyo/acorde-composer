@@ -4,6 +4,12 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.24.0 — 2026-12-29
+
+- Clefs, notes, rests, time signatures and other symbols are drawn in the shapes of Leland, MuseScore's music font.
+- Score text (title, fingerings, chord symbols, tempo and rehearsal marks) is set in Edwin, MuseScore's text font, in page view, continuous view, PDF and PNG. Characters Edwin lacks still use Noto Sans.
+- The acorde engine moves to its current main version. Page view of a few long scores takes up to about twice as long to redraw as in 2.23.0; most change little.
+
 ## 2.23.0 — 2026-12-29
 
 - Scores look closer to MuseScore. Fingerings stack over the staff and no longer sit on stems, beams or other marks, string numbers are circled, chord symbols are upright with ♭ and ♯ and start at their note, and rehearsal marks and tempo marks are bold and larger.
