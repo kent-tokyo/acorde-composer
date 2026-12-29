@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ACORDE_REF: bb6fadb86c6661785c32e5d1bd11969636960c4b # 3.6.0 (d9502af) plus acorde#819 and #821
+  ACORDE_REF: c9e0ab20349390bd497fb70350d2f92d06e4dc3b # 3.6.0 (d9502af) plus acorde#819, #821 and the engraving fixes for MuseScore scores
 
 jobs:
   engine:

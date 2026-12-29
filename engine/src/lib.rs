@@ -6,9 +6,9 @@ use acorde_core::{
 };
 use acorde_io::{
     parse_abc_with_report, parse_midi, parse_midi_with_report, parse_musicxml,
-    parse_musicxml_with_report, parse_mxl_with_report, serialize_abc_with_report, serialize_midi,
-    serialize_mei_with_report, serialize_midi_with_report, serialize_mscz_with_report,
-    serialize_musicxml, serialize_musicxml_with_report,
+    parse_musicxml_with_report, parse_mxl_with_report, serialize_abc_with_report,
+    serialize_mei_with_report, serialize_midi, serialize_midi_with_report,
+    serialize_mscz_with_report, serialize_musicxml, serialize_musicxml_with_report,
 };
 use acorde_layout::{LayoutConfig, compute_layout};
 use acorde_render_svg::{SvgRenderOptions, render_svg, render_svg_metadata};
@@ -49,8 +49,10 @@ fn render_current_adaptive(
     interactive: bool,
 ) -> Result<String, String> {
     let requested = requested_measures_per_system.clamp(1, 16);
+    // Lines the score sets itself come first; when they do not fit, the usual ones do.
+    let authored = pdf::longest_authored_system(score).filter(|bars| *bars > requested);
     let mut last_width_error = None;
-    for measures_per_system in (1..=requested).rev() {
+    for measures_per_system in authored.into_iter().chain((1..=requested).rev()) {
         let options = SvgRenderOptions {
             width,
             staff_size,

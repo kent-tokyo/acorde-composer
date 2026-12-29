@@ -186,8 +186,13 @@ function installMeasureHitAreas() {
     const staff = Number(marker.dataset.staff);
     const measure = Number(marker.dataset.measure);
     const measureCount = currentScore.parts?.[part]?.staves?.[staff]?.measures?.length || 0;
+    // The bar's own region says where it is, whatever breaks the score sets.
+    const region = marker.querySelector(':scope > .acorde-measure-hit-region');
+    const bounds = region && staffBounds.get(`${part}:${staff}:${region.dataset.systemRow}`);
     const row = Math.floor(measure / measuresPerSystem);
-    const area = window.AcordeRenderPolicy.measureHitArea(measure, measureCount, measuresPerSystem, staffBounds.get(`${part}:${staff}:${row}`));
+    const area = bounds
+      ? window.AcordeRenderPolicy.measureHitArea(0, 1, 1, { x: Number(region.getAttribute('x')), width: Number(region.getAttribute('width')), y: bounds.y, height: bounds.height })
+      : window.AcordeRenderPolicy.measureHitArea(measure, measureCount, measuresPerSystem, staffBounds.get(`${part}:${staff}:${row}`));
     if (!area) return null;
     const hitArea = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
     hitArea.setAttribute('class', 'acorde-measure-hit-area');
