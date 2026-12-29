@@ -12,6 +12,10 @@ Composer uses the adjacent `acorde` engine crates as its only music-processing d
 
 The web app carries DM Sans, Playfair Display, Noto Sans and Noto Sans JP under the SIL Open Font License; see `src/fonts/OFL-ui-fonts.txt` and `src/fonts/OFL.txt`.
 
+## Recorded accordion sound
+
+`src/sounds/accordion` holds the accordion recordings of MuseScore's MS Basic SoundFont, unchanged, under the MIT license; see `src/sounds/MS-Basic-LICENSE.md` for the copyright notices.
+
 ## Optional providers and assets
 
-No OMR provider, AI service, MuseSounds asset, SoundFont asset, or VST binary is bundled by this repository. User-supplied or externally installed providers remain subject to their own licenses, redistribution terms, credentials, and platform requirements.
+Apart from the accordion recordings above, no OMR provider, AI service, MuseSounds asset, SoundFont asset, or VST binary is bundled by this repository. User-supplied or externally installed providers remain subject to their own licenses, redistribution terms, credentials, and platform requirements.

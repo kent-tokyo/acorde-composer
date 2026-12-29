@@ -48,6 +48,20 @@ for (const required of ['engine/pkg/acorde_composer_engine_wasm_bg.wasm', 'host/
     const menuLabels = await page.locator('.web-menubar .web-menubar-item').allTextContents();
     assert.ok(menuLabels.includes('File') && menuLabels.includes('Edit'), `menu bar: ${menuLabels.join(', ')}`);
 
+    // Playback starts at the tempo written in the score.
+    assert.equal(await page.locator('#bpm-select').inputValue(), '0');
+    // The recorded accordion decodes and sounds.
+    const accordionPeak = await page.evaluate(async () => {
+      const offline = new OfflineAudioContext(2, 44100, 44100);
+      const backend = new window.AcordeAudioBackend();
+      backend.useContext(offline);
+      await backend.loadInstruments([21]);
+      backend.schedule([{ pitch_midi: 69, velocity: 80, time_secs: 0, duration_secs: 0.8 }], 0, { program: 21 });
+      if (![...backend.nodes].every((node) => node instanceof AudioBufferSourceNode)) return 0;
+      return Math.max(...(await offline.startRendering()).getChannelData(0));
+    });
+    assert.ok(accordionPeak > 0.02 && accordionPeak < 1, `accordion peak ${accordionPeak}`);
+
     // Every empty bar of the starting score can be clicked, on each line of the page.
     await page.waitForFunction(() => {
       const areas = [...document.querySelectorAll('#score .acorde-measure-hit-area')];

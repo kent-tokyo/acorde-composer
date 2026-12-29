@@ -15,6 +15,48 @@
   ];
   const voiceFor = (program) => (Number.isInteger(program) && program >= 0 && program < 80 ? [...VOICES].reverse().find((voice) => program >= voice.from) : null);
 
+  // Recorded instruments, taken from MuseScore's MS Basic SoundFont (see
+  // sounds/MS-Basic-LICENSE.md). Each file is one recorded pitch, used for the
+  // notes up to `to`, and repeats between the loop points while a note is held.
+  const SAMPLE_RATE = 22050;
+  const ACCORDION = {
+    folder: 'accordion',
+    // The recordings are quieter than the wave they replace.
+    gain: 2.2,
+    zones: [
+      { root: 60, to: 60, loop: [36629, 182237] },
+      { root: 66, to: 66, loop: [43688, 141064] },
+      { root: 72, to: 72, loop: [35370, 99592] },
+      { root: 78, to: 78, loop: [23733, 71964] },
+      { root: 84, to: 84, loop: [7893, 59440] },
+      { root: 90, to: 127, loop: [3415, 24793] },
+    ],
+  };
+  const RECORDED = new Map([[21, ACCORDION]]);
+  // How long a recorded note dies away after its key is let go, as in MS Basic.
+  const RECORDED_RELEASE = 0.16;
+  const REVERB_SECONDS = 1.3;
+  const REVERB_LEVEL = 0.14;
+  // Decoded recordings, by instrument; a buffer can be played in any context.
+  const recordings = new Map();
+
+  // A small room: noise that dies away, the same on every run.
+  function roomResponse(context) {
+    const frames = Math.floor(REVERB_SECONDS * context.sampleRate);
+    const buffer = context.createBuffer(2, frames, context.sampleRate);
+    let seed = 1;
+    for (let channel = 0; channel < 2; channel += 1) {
+      const data = buffer.getChannelData(channel);
+      let smooth = 0;
+      for (let frame = 0; frame < frames; frame += 1) {
+        seed = (seed * 48271) % 2147483647;
+        smooth += 0.35 * ((seed / 2147483647) * 2 - 1 - smooth);
+        data[frame] = smooth * Math.exp((-6.9 * frame) / frames);
+      }
+    }
+    return buffer;
+  }
+
   class OscillatorAudioBackend {
     constructor() {
       this.context = null;
@@ -31,9 +73,52 @@
     // Plays into `context`, which may be an offline one that renders a file.
     useContext(context) {
       this.context = context;
+      this.reverb = null;
       this.master = context.createGain();
       this.masterPanner = context.createStereoPanner();
       this.master.connect(this.masterPanner).connect(context.destination);
+    }
+    // Loads the recordings of the given General MIDI programs. An instrument
+    // whose recordings cannot be loaded keeps its synthesised sound.
+    async loadInstruments(programs) {
+      const wanted = [...new Set(programs)].map((program) => RECORDED.get(program)).filter((instrument) => instrument && !recordings.has(instrument));
+      await Promise.all(
+        wanted.map(async (instrument) => {
+          try {
+            const buffers = await Promise.all(
+              instrument.zones.map(async ({ root }) => {
+                const response = await fetch(`./sounds/${instrument.folder}/${root}.ogg`);
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                return this.context.decodeAudioData(await response.arrayBuffer());
+              }),
+            );
+            recordings.set(instrument, buffers);
+          } catch (error) {
+            console.warn(`[acorde] recorded ${instrument.folder} sound is not available: ${error?.message || error}`);
+          }
+        }),
+      );
+    }
+    recordedSource(instrument, pitch, cents) {
+      const index = Math.max(0, instrument.zones.findIndex((zone) => pitch <= zone.to));
+      const zone = instrument.zones[index];
+      const source = this.context.createBufferSource();
+      source.buffer = recordings.get(instrument)[index];
+      source.loop = true;
+      source.loopStart = zone.loop[0] / SAMPLE_RATE;
+      source.loopEnd = zone.loop[1] / SAMPLE_RATE;
+      source.playbackRate.value = 2 ** ((pitch - zone.root) / 12 + cents / 1200);
+      return source;
+    }
+    reverbInput() {
+      if (!this.reverb) {
+        this.reverb = this.context.createGain();
+        this.reverb.gain.value = REVERB_LEVEL;
+        const room = this.context.createConvolver();
+        room.buffer = roomResponse(this.context);
+        this.reverb.connect(room).connect(this.master);
+      }
+      return this.reverb;
     }
     async resume() {
       this.context ||= new AudioContext();
@@ -93,6 +178,9 @@
       this.channels.add(panner);
       if (channelKey !== null) this.channelBuses.set(channelKey, { gain: channelGain, panner });
       const voice = voiceFor(channel.program);
+      const instrument = channel.timbre ? null : RECORDED.get(channel.program);
+      const recorded = instrument && recordings.has(instrument) ? instrument : null;
+      if (recorded) panner.connect(this.reverbInput());
       // Events placed to one side get their own panner under the channel's.
       const sides = new Map();
       const outputFor = (item) => {
@@ -119,23 +207,27 @@
         reeds.forEach((reed, index) => {
           const from = start + item.time_secs;
           this.enforcePolyphony(from);
-          const oscillator = this.context.createOscillator();
+          const sampled = item.is_metronome ? null : recorded;
+          const oscillator = sampled ? this.recordedSource(sampled, item.pitch_midi + reed.semitones, reed.cents) : this.context.createOscillator();
           const gain = this.context.createGain();
           const shaped = !item.is_metronome && !channel.timbre && voice && typeof this.context.createPeriodicWave === 'function' ? voice : null;
-          if (shaped) oscillator.setPeriodicWave(this.wave(shaped));
-          else oscillator.type = item.is_metronome ? 'square' : channel.timbre === 'triangle' ? 'triangle' : 'sine';
-          oscillator.frequency.value = item.is_metronome ? 1200 : 440 * 2 ** ((item.pitch_midi - 69 + reed.semitones) / 12 + reed.cents / 1200);
-          const level = Math.max(0.03, item.velocity / 1270) * reedScale;
+          if (!sampled) {
+            if (shaped) oscillator.setPeriodicWave(this.wave(shaped));
+            else oscillator.type = item.is_metronome ? 'square' : channel.timbre === 'triangle' ? 'triangle' : 'sine';
+            oscillator.frequency.value = item.is_metronome ? 1200 : 440 * 2 ** ((item.pitch_midi - 69 + reed.semitones) / 12 + reed.cents / 1200);
+          }
+          const scale = reedScale * (sampled ? sampled.gain : 1);
+          const level = Math.max(0.03, item.velocity / 1270) * scale;
           const when = start + item.time_secs;
           const end = when + Math.max(0.04, item.duration_secs);
           // Where a hairpin has taken the level by the end of the note.
-          const lastLevel = item.end_velocity ? Math.max(0.03, item.end_velocity / 1270) * reedScale : level;
+          const lastLevel = item.end_velocity ? Math.max(0.03, item.end_velocity / 1270) * scale : level;
           if (shaped) {
             const attacked = Math.min(when + shaped.attack, when + (end - when) / 2);
             gain.gain.setValueAtTime(0.001, when);
             gain.gain.linearRampToValueAtTime(level, attacked);
             if (shaped.sustain) {
-              const release = Math.max(attacked, end - 0.06);
+              const release = sampled ? end : Math.max(attacked, end - 0.06);
               let from = attacked;
               const at = (time) => level + ((lastLevel - level) * (time - attacked)) / Math.max(0.001, release - attacked);
               // The bellows stop for a moment where they turn round.
@@ -152,11 +244,12 @@
               else gain.gain.linearRampToValueAtTime(lastLevel, release);
             }
           } else gain.gain.setValueAtTime(level, when);
-          gain.gain.exponentialRampToValueAtTime(0.001, end);
+          const tail = sampled ? RECORDED_RELEASE : 0;
+          gain.gain.exponentialRampToValueAtTime(0.001, end + tail);
           oscillator.connect(gain).connect(output);
           oscillator.start(start + item.time_secs);
-          oscillator.stop(start + item.time_secs + Math.max(0.05, item.duration_secs));
-          oscillator.acordeSpan = { from, to: from + Math.max(0.05, item.duration_secs) };
+          oscillator.stop(start + item.time_secs + Math.max(0.05, item.duration_secs) + tail);
+          oscillator.acordeSpan = { from, to: from + Math.max(0.05, item.duration_secs) + tail };
           this.nodes.add(oscillator);
           oscillator.addEventListener('ended', () => {
             this.nodes.delete(oscillator);
@@ -298,6 +391,7 @@
       this.context = null;
       this.master = null;
       this.masterPanner = null;
+      this.reverb = null;
       this.sampleBuffers.clear();
       this.waves?.clear();
     }

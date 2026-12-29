@@ -20,7 +20,7 @@ The [browser Playground](https://kent-tokyo.github.io/acorde-composer/playground
 
 ## Current limits
 
-Native VST hosting, production OMR/AI providers, MuseSounds-class bundled assets, trusted Developer ID/Authenticode installers, Windows packaged QA, and clean-machine QA are not complete. Large SoundFonts still need a file/stream transport path. No SoundFont, MuseSounds asset, VST binary, provider credential, or OMR binary is bundled.
+Native VST hosting, production OMR/AI providers, MuseSounds-class bundled assets, trusted Developer ID/Authenticode installers, Windows packaged QA, and clean-machine QA are not complete. Large SoundFonts still need a file/stream transport path. Apart from MuseScore's accordion recordings (MIT), no SoundFont, MuseSounds asset, VST binary, provider credential, or OMR binary is bundled.
 
 See the [feature matrix](docs/feature-matrix.md) for exact boundaries and [NOTICE.md](NOTICE.md) for external-asset obligations.
 

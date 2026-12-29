@@ -61,6 +61,11 @@ function scheduleParts(backend, events, start) {
     backend.schedule(list, start, channel, partIndex);
   });
 }
+// The recordings of the score's instruments, unless a SoundFont plays them.
+function loadRecordedInstruments(backend, score = currentScore) {
+  if (mixerState.soundfont.path && mixerState.soundfont.preset) return Promise.resolve();
+  return backend.loadInstruments((score?.parts || []).map((part) => part.midi_program));
+}
 // The events of the whole score (or of `loopRegion`) as they are played, without
 // the metronome.
 async function timedPlaybackEvents(bpm, loopRegion = null) {
@@ -83,6 +88,7 @@ async function exportWav() {
   const backend = new window.AcordeAudioBackend();
   backend.useContext(context);
   backend.setMasterControls(mixerState.master);
+  await loadRecordedInstruments(backend);
   scheduleParts(backend, prepared.events, 0);
   const data = window.AcordeWav.encode(await context.startRendering());
   return window.acorde.saveExport({ suggestedName: `${currentDocumentStem()}.wav`, data, extension: 'wav', description: 'WAV' });
@@ -130,6 +136,7 @@ async function beginPlayback(offset = 0, selection = null, tempoOverride = null,
         loss_reason,
       })),
     });
+  await loadRecordedInstruments(audioBackend);
   const start = audioContext.currentTime + 0.05;
   if (graded) {
     const startMs = performance.now() + (start - audioContext.currentTime + countIn) * 1000;
