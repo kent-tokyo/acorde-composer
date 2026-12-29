@@ -11,7 +11,7 @@ Acorde ComposerのAI／OMR結果は、Scoreへ直接書き込みません。外�
 5. accept時だけatomic command batchとしてScoreへ適用する。
 6. timeout、異常終了、未承認providerではScoreを変更せずdiagnosticsを残す。
 
-外部のAI／OMRプログラムを起動する機能は1.0.0で廃止しました。現在のアプリにあるのは組み込みのdemo提案と確認画面で、1と6の境界は`lib/`のテストだけで確認しています。
+外部のAI／OMRプログラムを起動する機能は1.0.0で廃止しました。現在のアプリにあるのは組み込みのdemo提案と確認画面です。provider設定と応答を検証する処理は残っていますが、接続先のproviderはなく、`lib/`のテストだけで確認しています。
 
 ## 利用者が確認すること
 
