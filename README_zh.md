@@ -41,7 +41,7 @@
 ## 开发与验证
 
 ```sh
-git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout 6834adae6f43f5b0706330e489fcbeb4bb3985a1
+git clone https://github.com/kent-tokyo/acorde.git acorde && git -C acorde checkout 736fc806c228338df2a4b1fda7a666af6f4f74d5
 npm ci
 npm start            # 构建引擎 WASM 和浏览器宿主，并在 http://127.0.0.1:5173/ 提供服务
 npm test

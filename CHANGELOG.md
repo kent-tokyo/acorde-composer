@@ -4,6 +4,13 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.25.0 — 2026-12-29
+
+- The acorde engine moves to the 3.7.0 release.
+- Page view and PDF show the coming key signature at the end of a line when the key changes on the next one, as MuseScore does.
+- MusicXML files keep more when saved: accidental marks over notes, key changes inside a bar, and dynamics such as `ppppp` and `rf`.
+- MuseScore files keep the positions of fingerings and dynamics that were moved by hand.
+
 ## 2.24.1 — 2026-12-29
 
 - Where two voices share a staff, ties curve away from the other voice, as in MuseScore. The upper voice's tie used to hang down into the lower voice.
