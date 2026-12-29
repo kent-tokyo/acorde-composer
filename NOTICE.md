@@ -2,7 +2,7 @@
 
 ## Project
 
-Acorde Composer is distributed under the license in `LICENSE` (when present in a source or release checkout).
+Acorde Composer is licensed under either the MIT License (`LICENSE-MIT`) or the Apache License 2.0 (`LICENSE-APACHE`), at your option. The fonts and recordings below keep their own licenses.
 
 ## Acorde engine
 
@@ -10,7 +10,7 @@ Composer uses the adjacent `acorde` engine crates as its only music-processing d
 
 ## Fonts
 
-The web app carries DM Sans, Playfair Display, Noto Sans, Noto Sans JP and MuseScore's Edwin under the SIL Open Font License; see `src/fonts/OFL-ui-fonts.txt`, `src/fonts/OFL.txt` and `src/fonts/Edwin-LICENSE.txt`.
+The web app carries DM Sans, Playfair Display, Noto Sans, Noto Sans JP and MuseScore's Edwin under the SIL Open Font License; see `src/fonts/OFL-ui-fonts.txt`, `src/fonts/OFL.txt` and `src/fonts/Edwin-LICENSE.txt`. Music symbols are drawn from the outlines of MuseScore's Leland, which come with `acorde` under the same license.
 
 ## Recorded accordion sound
 

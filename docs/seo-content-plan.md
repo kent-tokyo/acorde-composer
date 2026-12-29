@@ -1,6 +1,6 @@
 # SEO・公開コンテンツ方針
 
-検索語を繰り返すのではなく、譜面編集の疑問へ具体的に答え、実装と証跡を示してPlaygroundまたはダウンロードへ案内します。
+検索語を繰り返すのではなく、譜面編集の疑問へ具体的に答え、実装と証跡を示してアプリまたはPlaygroundへ案内します。
 
 ## 検索意図と入口
 
@@ -15,17 +15,17 @@
 ## 公開ルール
 
 - 1ページ1目的とし、READMEは概要、移行ガイドは選定と移行、QAは証跡に集中させる。
-- 対応形式、`acorde`依存、外部provider、SoundFont、署名、Windows QAを実装と同じ表現で記載する。
-- 主要な主張からfixture、テスト、artifact、QAへリンクする。
+- 対応形式、`acorde`依存、外部provider、SoundFontを実装と同じ表現で記載する。
+- 主要な主張からfixture、テスト、QAへリンクする。
 - 条件のない性能・精度・価格・互換性の比較を載せない。
-- 未実装の実OMR、MuseSounds相当音源、native VST、署名済みinstallerを利用可能と書かない。
+- 未実装の実OMR、MuseSounds相当音源、native VSTを利用可能と書かない。
 
 ## 移行導線
 
 1. 向く用途と向かない用途を同じページに示す。
 2. 元ソフトからMusicXMLをコピーとして書き出す。
 3. Open → diagnostics → edit → Save As → reloadを案内する。
-4. 無料の入口をPlayground、native buildをexperimental GitHub Releaseと明記する。
+4. 入口はブラウザ版アプリとPlaygroundとし、デスクトップ版は終了したと明記する。
 5. 実機QA、音源license、印刷品質などの未完了条件を隠さない。
 
 ## 更新時の確認

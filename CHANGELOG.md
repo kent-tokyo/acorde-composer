@@ -325,4 +325,4 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Known release boundaries
 
-No release in this series claims native VST hosting, production OMR/AI quality, MuseSounds-class bundled assets, signed installers, Windows packaged QA, or clean-machine QA. See [feature matrix](docs/feature-matrix.md) and [QA guide](qa/README.md).
+No release in this series claims native VST hosting, production OMR/AI quality, MuseSounds-class bundled assets, or manual QA on real devices. See [feature matrix](docs/feature-matrix.md) and [QA guide](qa/README.md).

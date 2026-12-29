@@ -2,6 +2,7 @@
   "name": "acorde-composer",
   "version": "2.24.1",
   "description": "A browser-based score editor for the acorde music engine.",
+  "license": "MIT OR Apache-2.0",
   "scripts": {
     "start": "node scripts/build-web.cjs --with-engine && node scripts/serve-web.cjs",
     "check:playground": "node --check src/playground/playground.js",

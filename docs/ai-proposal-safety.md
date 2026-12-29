@@ -11,7 +11,7 @@ Acorde ComposerのAI／OMR結果は、Scoreへ直接書き込みません。外�
 5. accept時だけatomic command batchとしてScoreへ適用する。
 6. timeout、異常終了、未承認providerではScoreを変更せずdiagnosticsを残す。
 
-deterministic demo providerと外部JSON provider adapterの安全境界はローカルテスト済みです。実provider binary、認証、license、品質評価は外部依存のため未完了です。
+外部のAI／OMRプログラムを起動する機能は1.0.0で廃止しました。現在のアプリにあるのは組み込みのdemo提案と確認画面です。provider設定と応答を検証する処理は残っていますが、接続先のproviderはなく、`lib/`のテストだけで確認しています。
 
 ## 利用者が確認すること
 
@@ -20,4 +20,4 @@ deterministic demo providerと外部JSON provider adapterの安全境界はロ�
 - 未対応要素や低信頼結果が自動適用されていないか
 - Reject後に元のScoreが変化していないか
 
-AI providerを有効にする場合は、入力データの送信先、保存方針、license、ネットワーク同意を別途確認してください。
+今後AI providerを組み込む場合は、入力データの送信先、保存方針、license、ネットワーク同意を別途確認してください。
