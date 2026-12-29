@@ -13,6 +13,7 @@ const MIME_TYPES = new Map([
   ['.png', 'image/png'],
   ['.svg', 'image/svg+xml'],
   ['.ttf', 'font/ttf'],
+  ['.otf', 'font/otf'],
   ['.ogg', 'audio/ogg'],
   ['.wasm', 'application/wasm'],
   ['.webmanifest', 'application/manifest+json'],

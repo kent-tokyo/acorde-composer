@@ -1882,3 +1882,19 @@ fn a_score_with_few_breaks_keeps_the_usual_lines() {
     score.parts[0].staves[0].measures[3].system_break = true;
     assert_eq!(crate::pdf::longest_authored_system(&score), None);
 }
+
+#[test]
+fn pages_and_pdfs_are_set_in_edwin_with_noto_for_other_scripts() {
+    let edwin = include_bytes!("../../src/fonts/Edwin-Roman.otf").as_slice();
+    let latin = include_bytes!("../../src/fonts/NotoSans-Regular.ttf").as_slice();
+    let japanese = include_bytes!("../../src/fonts/NotoSansJP-Regular.ttf").as_slice();
+    let mut score = parse_musicxml(FIXTURE).expect("fixture parses");
+    score.metadata.title = "Sleigh Ж 荒城の月".into();
+    let config = || print_config("a4", false, 14.0).expect("config");
+    let fallbacks = [latin, japanese];
+    let pages = render_pages(&score, config(), edwin, &fallbacks).expect("pages");
+    let plain = render_pages(&score, config(), latin, &[japanese]).expect("pages");
+    assert_ne!(pages, plain, "Edwin sets the Latin text");
+    let pdf = crate::pdf::export_pdf(&score, config(), edwin, &fallbacks).expect("pdf");
+    assert_eq!(pdf["pages"], 1);
+}

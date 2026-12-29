@@ -10,7 +10,7 @@ Composer uses the adjacent `acorde` engine crates as its only music-processing d
 
 ## Fonts
 
-The web app carries DM Sans, Playfair Display, Noto Sans and Noto Sans JP under the SIL Open Font License; see `src/fonts/OFL-ui-fonts.txt` and `src/fonts/OFL.txt`.
+The web app carries DM Sans, Playfair Display, Noto Sans, Noto Sans JP and MuseScore's Edwin under the SIL Open Font License; see `src/fonts/OFL-ui-fonts.txt`, `src/fonts/OFL.txt` and `src/fonts/Edwin-LICENSE.txt`.
 
 ## Recorded accordion sound
 
