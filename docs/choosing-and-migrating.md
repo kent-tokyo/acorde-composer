@@ -5,9 +5,9 @@
 - MusicXML、MIDI、ABCを開き、軽く編集して書き出す
 - 複数voiceを選び、音符、休符、テキスト、歌詞、コードを修正する
 - AI／OMR提案を自動適用せず、差分を確認してから反映する
-- `acorde`中心のローカル処理とElectron UIを使う
+- 楽譜を外部へ送らず、ブラウザだけで編集する
 
-DAW、成熟した商用記譜ソフト、MuseSounds、汎用OMRサービスの完全な代替ではありません。音源品質、印刷品質、provider精度、署名済み配布が必須なら、実データと対象OSで先に確認してください。
+DAW、成熟した商用記譜ソフト、MuseSounds、汎用OMRサービスの完全な代替ではありません。音源品質、印刷品質、provider精度が必須なら、実データと使うブラウザで先に確認してください。
 
 ## 選定時の確認項目
 
@@ -16,12 +16,14 @@ DAW、成熟した商用記譜ソフト、MuseSounds、汎用OMRサービスの�
 | 楽譜データ | `acorde`のScoreとMusicXML／MIDI／ABC | 保存・再読込後のdiagnosticsと構造 |
 | 複数voice／staff | voice番号、staff、playback addressを保持 | 対象voiceとcross-staffを実譜面で確認 |
 | AI／OMR | proposalをレビュー後にcommandとして適用 | Reject、送信先、license、privacy |
-| 再生 | oscillatorまたは検証済みSoundFont PCM | asset、音色、長時間再生、配布license |
-| 配布 | manifest、checksum、SBOM、NOTICE、QA report | 署名、対象OS、clean-machine QA |
+| 再生 | 内蔵音、アコーディオンの録音音源、または手持ちのSoundFont（64 MiBまで） | 音色、長時間再生、SoundFontのlicense |
+| 動作環境 | ブラウザ（PWA）。推奨はChrome・Edge | Firefox・Safariではダウンロードで保存 |
 
-公開版v0.2.5はAcorde v2.0.0を使います。native VST、実provider、MuseSounds相当音源、信頼済みDeveloper ID／Authenticode installer、Windows packaged QAは未完了です。
+デスクトップ版は終了しています。VST、AI／OMRプロバイダー、MuseSounds相当の音源はありません。
 
 ## MuseScoreから移る場合
+
+MuseScoreのファイル（`.mscz`／`.mscx`）は直接開けます。保存すると新しいMusicXMLになり、元ファイルは変わりません。
 
 主要な操作はFile／Edit／View／Add／Format／Toolsに分け、左側はPalettes／Instruments／Properties、下側はNavigator／Timeline／Pianoを配置しています。音符入力はInput／Duration／Rhythm／Voices／Notationの順です。完全な互換配置ではないため、最初にHomeからテスト用コピーを開き、保存先とvoiceを確認してください。
 

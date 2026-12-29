@@ -1,26 +1,30 @@
 # Acorde Composer
 
+[![Version](https://img.shields.io/github/package-json/v/kent-tokyo/acorde-composer?label=version)](CHANGELOG.md)
+[![CI](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml?query=branch%3Amain)
+
 A local-first score editor for MusicXML, MIDI, and ABC that runs in the browser. It also opens MuseScore, Guitar Pro, MEI, Humdrum `**kern` and Plaine & Easie files. [`acorde`](https://github.com/kent-tokyo/acorde) is the only music-processing library; it runs as WebAssembly in a Web Worker, and scores never leave your machine.
 
 [Japanese](README_ja.md) · [Chinese](README_zh.md) · **[Open Acorde Composer](https://kent-tokyo.github.io/acorde-composer/app/)** · [Browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/)
 
 ## Try or install
 
-**The desktop (Electron) app is discontinued.** Starting with v1.0.0, Acorde Composer is a browser app: open it at https://kent-tokyo.github.io/acorde-composer/app/ (Chrome or Edge recommended; Firefox and Safari save by download). It can be installed as an app and works offline after the first visit. v0.2.5 was the last desktop release; it stays on [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases) but gets no further fixes.
+**The desktop (Electron) app is discontinued.** Starting with v1.0.0, Acorde Composer is a browser app: open it at https://kent-tokyo.github.io/acorde-composer/app/ (Chrome or Edge recommended; Firefox and Safari save by download). It can be installed as an app and works offline after the first visit. v0.2.5 was the last desktop version and gets no further fixes; the last downloadable desktop build on [GitHub Releases](https://github.com/kent-tokyo/acorde-composer/releases) is v0.2.4.
 
 The [browser Playground](https://kent-tokyo.github.io/acorde-composer/playground/) is a short arrangement demo. Start with a bundled melody or import MusicXML or ABC, add bass and chords or another melodic voice, compare the original and arrangement, and export MusicXML.
 
 ## Capabilities
 
-- Edit and exchange MusicXML, MIDI, and ABC; render SVG and use PDF/print entry points.
+- Edit and exchange MusicXML, MIDI, and ABC. Export also writes compressed MusicXML, MuseScore, MEI, PDF, SVG, PNG and WAV.
 - Enter notes and rests; edit common notation, text, measures, and voices; undo/redo; save a copy; export; and reopen.
 - Use a MuseScore-oriented Home/Score/Publish shell with Palettes, Instruments, Properties, parts, Navigator, Timeline, Piano, Mixer, workspaces, and familiar shortcuts.
-- Play oscillator or validated SF2/SF3 PCM through `acorde` playback data.
+- Play with built-in instrument sounds, recorded accordion samples, or your own SF2/SF3 SoundFont (up to 64 MiB).
+- Arrange a one-staff melody for accordion, and practise a passage at a rising tempo with a MIDI keyboard graded as you play.
 - Review AI and OMR proposals before validated commands can change the score.
 
 ## Current limits
 
-Native VST hosting, production OMR/AI providers, MuseSounds-class bundled assets, trusted Developer ID/Authenticode installers, Windows packaged QA, and clean-machine QA are not complete. Large SoundFonts still need a file/stream transport path. Apart from MuseScore's accordion recordings (MIT), no SoundFont, MuseSounds asset, VST binary, provider credential, or OMR binary is bundled.
+Composer has no VST hosting, no OMR or AI provider (only the review step for their proposals), and no MuseSounds-class sound library. SoundFonts over 64 MiB are refused. Some notation cannot be edited or does not survive every format; what an import could not read is listed in the diagnostics. Apart from MuseScore's accordion recordings (MIT), no SoundFont, MuseSounds asset, VST binary, provider credential, or OMR binary is bundled.
 
 See the [feature matrix](docs/feature-matrix.md) for exact boundaries and [NOTICE.md](NOTICE.md) for external-asset obligations.
 
@@ -46,6 +50,6 @@ npm run test:web
 npm run test:workspace
 ```
 
-Building needs Rust with the `wasm32-unknown-unknown` target and `wasm-pack`. `npm run check:candidate:strict` checks tests plus Acorde provenance. The 20 manual release scenarios remain separate; `not-run` is never a pass.
+Building needs Rust with the `wasm32-unknown-unknown` target and `wasm-pack`. CI runs the engine, Node and browser tests on every pull request.
 
 Start with the [documentation index](docs/README.md), [QA guide](qa/README.md), and [CHANGELOG](CHANGELOG.md).

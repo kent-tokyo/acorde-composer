@@ -1,6 +1,6 @@
 # Documentation
 
-Choose the shortest document that answers the question. Public claims must match the tagged release; development work must be labeled separately.
+Choose the shortest document that answers the question. Public claims must match the published web app. Most of the guides are in Japanese.
 
 ## Users
 
@@ -12,9 +12,9 @@ Choose the shortest document that answers the question. Public claims must match
 ## Safety and evidence
 
 - [Feature matrix](feature-matrix.md): implemented behavior and open validation boundaries
-- [Evidence index](evidence-index.md): code, tests, fixtures, and artifact links
+- [Evidence index](evidence-index.md): code, tests, and fixtures behind the main claims
 - [Competitor comparison](competitor-comparison.md): measured round trip and speed against music21, MuseScore and Verovio
-- [Release QA](../qa/README.md): 20-scenario result and evidence rules
+- [Release QA](../qa/README.md): automated checks and the status of manual QA
 - [AI proposal safety](ai-proposal-safety.md): provider and command-review boundary
 - [Demo score](demo-score.md): reproducible multi-voice walkthrough
 - [Formal verification](formal-verification.md): what the TLA+ specifications and Lean proofs check
