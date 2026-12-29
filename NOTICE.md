@@ -16,6 +16,8 @@ The web app carries DM Sans, Playfair Display, Noto Sans, Noto Sans JP and MuseS
 
 `src/sounds/accordion` holds the accordion recordings of MuseScore's MS Basic SoundFont, unchanged, under the MIT license; see `src/sounds/MS-Basic-LICENSE.md` for the copyright notices.
 
+The playground's `acorde` build (`src/playground/acorde-wasm`) contains recorded accordion reeds from TinySOL (version 6.0, https://zenodo.org/records/3685367), IRCAM Studio On Line recordings by Carmine-Emanuele Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Lévy, Joshua Fineberg and Yan Maresz, under the Creative Commons Attribution 4.0 International license (https://creativecommons.org/licenses/by/4.0/). For `acorde`, 56 notes were chosen, trimmed, denoised, evened in level and tone, resampled to 32 kHz, looped and encoded as Ogg Vorbis.
+
 ## Optional providers and assets
 
-Apart from the accordion recordings above, no OMR provider, AI service, MuseSounds asset, SoundFont asset, or VST binary is bundled by this repository. User-supplied or externally installed providers remain subject to their own licenses, redistribution terms, credentials, and platform requirements.
+Apart from the recordings above, no OMR provider, AI service, MuseSounds asset, SoundFont asset, or VST binary is bundled by this repository. User-supplied or externally installed providers remain subject to their own licenses, redistribution terms, credentials, and platform requirements.

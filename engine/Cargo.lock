@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-core"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -32,7 +32,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-io"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "acorde-core",
  "flate2",
@@ -46,7 +46,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-layout"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "acorde-core",
  "serde",
@@ -55,7 +55,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-pdf"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "acorde-core",
  "acorde-layout",
@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-render-svg"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "acorde-core",
  "acorde-layout",
@@ -80,7 +80,7 @@ dependencies = [
 
 [[package]]
 name = "acorde-soundfont"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "acorde-core",
  "lewton",
