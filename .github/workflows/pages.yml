@@ -26,7 +26,7 @@ jobs:
           persist-credentials: false
           repository: kent-tokyo/acorde
           path: acorde
-          ref: b8c89b2d3e3088eb57771057c206b8db09a177ad # acorde main after 3.6.0, with #840
+          ref: 6834adae6f43f5b0706330e489fcbeb4bb3985a1 # acorde main after 3.6.0, with #846
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           toolchain: stable
