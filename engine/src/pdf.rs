@@ -54,8 +54,34 @@ pub(crate) fn engrave(
         .sum::<usize>() as f32;
     config.margin_top_mm = config.margin_top_mm.max(16.0 + 6.0 * extra_title_lines);
     config.margin_left_mm = config.margin_left_mm.max(8.0);
+    if let Some(bars) = longest_authored_system(score) {
+        config.measures_per_system = config.measures_per_system.max(bars);
+    }
     engrave_print_pages_with_fallback_fonts(score, &config, font, fallbacks)
         .map_err(|error| error.to_string())
+}
+
+/// The most bars on a line of a score whose lines are all set by its breaks, as
+/// MuseScore's locked systems are. A score with only a few breaks keeps the usual limit.
+pub(crate) fn longest_authored_system(score: &Score) -> Option<usize> {
+    const MOST: usize = 12;
+    let measures = &score.parts.first()?.staves.first()?.measures;
+    let ends: Vec<usize> = measures
+        .iter()
+        .enumerate()
+        .filter(|(_, measure)| measure.system_break || measure.page_break)
+        .map(|(index, _)| index + 1)
+        .chain([measures.len()])
+        .collect();
+    let longest = ends
+        .iter()
+        .scan(0, |start, &end| {
+            let bars = end - *start;
+            *start = end;
+            Some(bars)
+        })
+        .max()?;
+    (ends.len() > 1 && longest <= MOST).then_some(longest)
 }
 
 pub(crate) fn export_pdf(

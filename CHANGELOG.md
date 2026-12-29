@@ -4,6 +4,13 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.23.0 — 2026-12-29
+
+- Scores look closer to MuseScore. Fingerings stack over the staff and no longer sit on stems, beams or other marks, string numbers are circled, chord symbols are upright with ♭ and ♯ and start at their note, and rehearsal marks and tempo marks are bold and larger.
+- MuseScore files: lines break where MuseScore's locked systems do, in continuous and page view, the staves of an accordion or piano are joined by a brace, the name of a lone instrument is left out, 4/4 eighth notes are beamed by the half bar, rests of a second voice stand clear of the first, and the score ends with a final barline.
+- A key signature after a repeat sign no longer covers its dots, and an ending bracket stands over the fingerings under it.
+- Clicking a bar selects that bar when the lines hold different numbers of bars.
+
 ## 2.22.0 — 2026-12-29
 
 - Playback now follows the tempo written in the score. Before, the speed menu started at ♩ = 96 and every score was played at that speed until "Score tempo" was chosen.

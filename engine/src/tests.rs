@@ -1802,3 +1802,83 @@ fn a_musescore_file_keeps_its_title_frame_beams_and_moved_chord_symbols() {
     )
     .expect("the page view engraves");
 }
+
+#[test]
+fn a_musescore_file_keeps_its_locked_lines_connector_beams_and_rests() {
+    let chord = |duration: &str, pitch: u8, tpc: u8| {
+        format!(
+            "<Chord><durationType>{duration}</durationType><Note><pitch>{pitch}</pitch><tpc>{tpc}</tpc></Note></Chord>"
+        )
+    };
+    let eighths = chord("eighth", 60, 14).repeat(8);
+    let two_voices = format!(
+        "{}</voice><voice><Rest><durationType>half</durationType></Rest>{}",
+        chord("whole", 65, 13),
+        chord("half", 59, 19)
+    );
+    let bars = |upper: bool| -> String {
+        (1..=20)
+            .map(|bar| {
+                let voices = match (upper, bar) {
+                    (true, 1) => eighths.as_str(),
+                    (true, 2) => two_voices.as_str(),
+                    _ => {
+                        "<Rest><durationType>measure</durationType><duration>4/4</duration></Rest>"
+                    }
+                };
+                format!("<Measure><eid>bar{bar}</eid><voice>{voices}</voice></Measure>")
+            })
+            .collect()
+    };
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.50"><Score><Division>480</Division>
+<SystemLocks><systemLock><startMeasure>bar1</startMeasure><endMeasure>bar7</endMeasure></systemLock>
+<systemLock><startMeasure>bar8</startMeasure><endMeasure>bar14</endMeasure></systemLock></SystemLocks>
+<Part><Staff><StaffType group="pitched"/><bracket type="1" span="2" col="0" visible="1"/></Staff>
+<Staff><StaffType group="pitched"/><defaultClef>F</defaultClef></Staff><trackName>Accordion</trackName>
+<Instrument id="accordion"><longName>Accordion</longName><Channel><program value="21"/></Channel></Instrument></Part>
+<Staff id="1">{}</Staff><Staff id="2">{}</Staff></Score></museScore>"#,
+        bars(true),
+        bars(false)
+    );
+    let report = crate::import::import_score(crate::import::ImportFormat::Mscx, xml.as_bytes())
+        .expect("import");
+    let part = &report.score.parts[0];
+    let measures = &part.staves[0].measures;
+    let breaks: Vec<usize> = (0..measures.len())
+        .filter(|&bar| measures[bar].system_break)
+        .collect();
+    assert_eq!(breaks, [6, 13]);
+    assert_eq!(crate::pdf::longest_authored_system(&report.score), Some(7));
+    assert_eq!(measures[19].barline_right, acorde_core::Barline::Final);
+    assert_eq!(
+        part.staff_groups[0].symbol,
+        acorde_core::PartGroupSymbol::Brace
+    );
+    assert!(part.name_hidden);
+    use acorde_core::BeamState::{Begin, Continue, End};
+    let beams: Vec<_> = measures[0].voices[0]
+        .iter()
+        .map(|note| note.beam.clone())
+        .collect();
+    assert_eq!(
+        beams,
+        [
+            Begin, Continue, Continue, End, Begin, Continue, Continue, End
+        ]
+    );
+    // F4 lies a space and a half below the middle line: the lower voice's rest goes under it.
+    assert_eq!(measures[1].voices[1][0].offset_y, Some(40.0));
+
+    let svg = crate::render_current_adaptive(&report.score, 1400.0, 10.0, 4, true);
+    assert!(svg.expect("svg").contains("data-system-row=\"2\""));
+}
+
+#[test]
+fn a_score_with_few_breaks_keeps_the_usual_lines() {
+    let mut score = acorde_core::Score::new("few", 120, 4, 4, 0, 40);
+    assert_eq!(crate::pdf::longest_authored_system(&score), None);
+    score.parts[0].staves[0].measures[3].system_break = true;
+    assert_eq!(crate::pdf::longest_authored_system(&score), None);
+}
