@@ -2,6 +2,7 @@
 
 [![Version](https://img.shields.io/github/package-json/v/kent-tokyo/acorde-composer?label=version)](CHANGELOG.md)
 [![CI](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml?query=branch%3Amain)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#许可证)
 
 一款以本地处理为主、在浏览器中运行、支持 MusicXML、MIDI 和 ABC 的乐谱编辑器，也能打开 MuseScore、Guitar Pro、MEI、Humdrum `**kern` 和 Plaine & Easie 文件。音乐处理只使用 [`acorde`](https://github.com/kent-tokyo/acorde)；它以 WebAssembly 形式在 Web Worker 中运行，乐谱数据不会离开本机。
 
@@ -53,3 +54,7 @@ npm run test:workspace
 构建需要 Rust（`wasm32-unknown-unknown` target）和 `wasm-pack`。CI 会在每个 pull request 上运行引擎、Node 和浏览器测试。
 
 更多信息请从[文档索引](docs/README.md)、[QA指南](qa/README.md)和[CHANGELOG](CHANGELOG.md)开始。
+
+## 许可证
+
+与 `acorde` 相同，可任选 [MIT License](LICENSE-MIT) 或 [Apache License 2.0](LICENSE-APACHE)。内置字体和录音采样适用各自的许可证，详见 [NOTICE.md](NOTICE.md)。

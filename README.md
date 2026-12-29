@@ -2,6 +2,7 @@
 
 [![Version](https://img.shields.io/github/package-json/v/kent-tokyo/acorde-composer?label=version)](CHANGELOG.md)
 [![CI](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml?query=branch%3Amain)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 A local-first score editor for MusicXML, MIDI, and ABC that runs in the browser. It also opens MuseScore, Guitar Pro, MEI, Humdrum `**kern` and Plaine & Easie files. [`acorde`](https://github.com/kent-tokyo/acorde) is the only music-processing library; it runs as WebAssembly in a Web Worker, and scores never leave your machine.
 
@@ -53,3 +54,7 @@ npm run test:workspace
 Building needs Rust with the `wasm32-unknown-unknown` target and `wasm-pack`. CI runs the engine, Node and browser tests on every pull request.
 
 Start with the [documentation index](docs/README.md), [QA guide](qa/README.md), and [CHANGELOG](CHANGELOG.md).
+
+## License
+
+Licensed under either the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option, like `acorde`. Bundled fonts and recorded sounds keep their own licenses; see [NOTICE.md](NOTICE.md).

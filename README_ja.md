@@ -2,6 +2,7 @@
 
 [![Version](https://img.shields.io/github/package-json/v/kent-tokyo/acorde-composer?label=version)](CHANGELOG.md)
 [![CI](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml?query=branch%3Amain)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#ライセンス)
 
 MusicXML、MIDI、ABCに対応する、ローカル処理中心の、ブラウザで動く楽譜編集アプリです。MuseScore、Guitar Pro、MEI、Humdrum `**kern`、Plaine & Easieのファイルも開けます。音楽処理には[`acorde`](https://github.com/kent-tokyo/acorde)だけを使い、WebAssemblyとしてWeb Worker内で動かします。楽譜データは外部に送信されません。
 
@@ -53,3 +54,7 @@ npm run test:workspace
 ビルドにはRust（`wasm32-unknown-unknown` target）と`wasm-pack`が必要です。CIはプルリクエストごとにエンジン、Node、ブラウザのテストを実行します。
 
 [ドキュメント一覧](docs/README.md)、[QAガイド](qa/README.md)、[CHANGELOG](CHANGELOG.md)から詳細を確認できます。
+
+## ライセンス
+
+`acorde`と同じく、[MIT License](LICENSE-MIT)と[Apache License 2.0](LICENSE-APACHE)のどちらかを選んで利用できます。同梱のフォントと録音音源にはそれぞれのライセンスが適用されます。詳細は[NOTICE.md](NOTICE.md)を参照してください。
