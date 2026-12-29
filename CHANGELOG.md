@@ -4,6 +4,11 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.24.1 — 2026-12-29
+
+- Where two voices share a staff, ties curve away from the other voice, as in MuseScore. The upper voice's tie used to hang down into the lower voice.
+- MuseScore files keep beams that were changed or removed by hand.
+
 ## 2.24.0 — 2026-12-29
 
 - Clefs, notes, rests, time signatures and other symbols are drawn in the shapes of Leland, MuseScore's music font.

@@ -1,5 +1,5 @@
-//! What a MuseScore file says beyond the notes acorde reads: the title frame, the
-//! automatic beams, the systems locked in the layout, the connector left of the staves,
+//! What a MuseScore file says beyond the notes acorde reads: the title frame, the half-bar
+//! beams, the systems locked in the layout, the connector left of the staves,
 //! and which chord symbol losses are only about position.
 use acorde_core::{Barline, BeamState, Clef, Duration, PartGroupSymbol, Score};
 use acorde_io::ImportReport;
@@ -28,8 +28,6 @@ const HARMONY_LAYOUT: &[&str] = &[
 ];
 
 pub(super) fn complete(mut report: ImportReport, xml: &str) -> ImportReport {
-    // MuseScore beams by the metre and stores only the exceptions.
-    report.score.apply_auto_beams();
     if !xml.contains("<BeamMode>") {
         beam_half_bars(&mut report.score);
     }
