@@ -20,7 +20,7 @@
 
 ## 当前限制
 
-native VST、生产级 OMR／AI provider、MuseSounds 类内置音源、受信任的 Developer ID／Authenticode installer、Windows packaged QA 和 clean-machine QA 尚未完成。大型 SoundFont 仍需要 file／stream 传输路径。本仓库不内置 SoundFont、MuseSounds asset、VST binary、provider 凭据或 OMR binary。
+native VST、生产级 OMR／AI provider、MuseSounds 类内置音源、受信任的 Developer ID／Authenticode installer、Windows packaged QA 和 clean-machine QA 尚未完成。大型 SoundFont 仍需要 file／stream 传输路径。除 MuseScore 的手风琴录音（MIT）外，本仓库不内置 SoundFont、MuseSounds asset、VST binary、provider 凭据或 OMR binary。
 
 准确范围请查看 [feature matrix](docs/feature-matrix.md)，外部资源义务请查看 [NOTICE.md](NOTICE.md)。
 

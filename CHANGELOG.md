@@ -4,6 +4,13 @@ This file records user-visible releases and the current development delta. Detai
 
 ## Unreleased
 
+## 2.22.0 — 2026-12-29
+
+- Playback now follows the tempo written in the score. Before, the speed menu started at ♩ = 96 and every score was played at that speed until "Score tempo" was chosen.
+- Accordion parts play recorded accordion samples (from MuseScore's MS Basic SoundFont, MIT license) with a little room reverb, in playback and in the WAV export. Register switches, hairpins and bellows changes still apply. If the recordings cannot be loaded, the synthesised sound is used.
+- MuseScore files: the title, subtitle, composer and lyricist come from the title frame rather than the file properties, eighth notes that MuseScore beams automatically are beamed, and scores with a title frame open in page view.
+- MuseScore files: a chord symbol that was moved by hand is no longer reported as a loss; only its position is not kept.
+
 ## 2.21.0 — 2026-12-26
 
 - Export writes a WAV of the score as it plays (built-in sound or the loaded SoundFont, with the mixer settings, without the metronome), for pieces up to 20 minutes.

@@ -14,8 +14,10 @@ dependencies = [
  "acorde-soundfont",
  "base64",
  "harumi",
+ "roxmltree 0.21.3",
  "serde",
  "serde_json",
+ "zip",
 ]
 
 [[package]]

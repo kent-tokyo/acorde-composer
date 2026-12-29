@@ -12,6 +12,8 @@ acorde-pdf = { version = "=3.6.0", path = "../acorde/crates/pdf", features = ["m
 acorde-render-svg = { version = "=3.6.0", path = "../acorde/crates/render-svg", features = ["font-metrics"] }
 base64 = "0.22"
 harumi = "1.31"
+roxmltree = "0.21"
+zip = { version = "9.1", default-features = false, features = ["deflate-flate2"] }
 acorde-soundfont = { version = "=3.6.0", path = "../acorde/crates/soundfont", features = ["sf3-vorbis"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

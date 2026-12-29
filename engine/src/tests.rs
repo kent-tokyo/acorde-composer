@@ -1736,7 +1736,10 @@ fn imports_the_formats_composer_does_not_save_back() {
 fn exports_musescore_and_mei_that_import_again() {
     let mut session = EngineSession::new();
     let score = acorde_io::parse_musicxml(FIXTURE).expect("fixture");
-    for (op, format) in [("serialize_mscz_report", "mscz"), ("serialize_mei_report", "mei")] {
+    for (op, format) in [
+        ("serialize_mscz_report", "mscz"),
+        ("serialize_mei_report", "mei"),
+    ] {
         let request = serde_json::json!({ "op": op, "score": score }).to_string();
         let response: serde_json::Value =
             serde_json::from_str(&session.handle_json(&request)).expect("response");
@@ -1751,4 +1754,51 @@ fn exports_musescore_and_mei_that_import_again() {
             serde_json::from_str(&session.handle_json_with_bytes(&request, data)).expect("import");
         assert_eq!(imported["ok"], true, "{format}: {}", imported["error"]);
     }
+}
+
+#[test]
+fn a_musescore_file_keeps_its_title_frame_beams_and_moved_chord_symbols() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<museScore version="4.50"><Score><Division>480</Division>
+<metaTag name="workTitle">Untitled score</metaTag><metaTag name="composer">Composer / arranger</metaTag>
+<Part><Staff><StaffType group="pitched"/></Staff><trackName>Accordion</trackName>
+<Instrument id="accordion"><Channel><program value="21"/></Channel></Instrument></Part>
+<Staff id="1"><VBox><height>10</height>
+<Text><style>title</style><text><font size="16"/>Winter &amp; <b>Song</b></text></Text>
+<Text><style>composer</style><text>A. Writer</text></Text></VBox>
+<Measure><voice><TimeSig><sigN>2</sigN><sigD>4</sigD></TimeSig>
+<Harmony><root>13</root><name>7</name><offset x="0.1" y="-2.3"/></Harmony>
+<Chord><durationType>eighth</durationType><Note><pitch>60</pitch><tpc>14</tpc></Note></Chord>
+<Chord><durationType>eighth</durationType><Note><pitch>62</pitch><tpc>16</tpc></Note></Chord>
+<Harmony><root>14</root><degree><degree-value>9</degree-value></degree></Harmony>
+<Chord><durationType>quarter</durationType><Note><pitch>64</pitch><tpc>18</tpc></Note></Chord>
+</voice></Measure></Staff></Score></museScore>"#;
+    let report = crate::import::import_score(crate::import::ImportFormat::Mscx, xml.as_bytes())
+        .expect("import");
+    let score = &report.score;
+    assert_eq!(score.metadata.title, "Winter & Song");
+    assert_eq!(score.metadata.composer, "A. Writer");
+    assert!(score.texts.is_empty(), "{:?}", score.texts);
+    let notes = &score.parts[0].staves[0].measures[0].voices[0];
+    assert_eq!(notes[0].beam, acorde_core::BeamState::Begin);
+    assert_eq!(notes[1].beam, acorde_core::BeamState::End);
+    assert!(notes[0].chord_symbol.is_some());
+    let codes: Vec<&str> = report
+        .diagnostics
+        .iter()
+        .map(|item| item.code.as_str())
+        .filter(|code| code.contains("armony"))
+        .collect();
+    assert_eq!(
+        codes,
+        ["mscx.harmony-position", "mscx.unsupported-element.Harmony"]
+    );
+    let latin = include_bytes!("../../src/fonts/NotoSans-Regular.ttf").as_slice();
+    render_pages(
+        score,
+        print_config("a4", false, 14.0).expect("config"),
+        latin,
+        &[],
+    )
+    .expect("the page view engraves");
 }

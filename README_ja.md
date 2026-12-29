@@ -20,7 +20,7 @@ MusicXML、MIDI、ABCに対応する、ローカル処理中心の、ブラウ�
 
 ## 現在の制約
 
-native VST、実運用OMR／AIプロバイダー、MuseSounds相当の同梱音源、信頼済みDeveloper ID／Authenticodeインストーラー、Windows packaged QA、clean-machine QAは未完了です。大規模SoundFontにはfile／stream転送経路が必要です。SoundFont、MuseSounds asset、VST binary、プロバイダー認証情報、OMR binaryは同梱しません。
+native VST、実運用OMR／AIプロバイダー、MuseSounds相当の同梱音源、信頼済みDeveloper ID／Authenticodeインストーラー、Windows packaged QA、clean-machine QAは未完了です。大規模SoundFontにはfile／stream転送経路が必要です。MuseScoreのアコーディオン音源（MIT）を除き、SoundFont、MuseSounds asset、VST binary、プロバイダー認証情報、OMR binaryは同梱しません。
 
 正確な対応範囲は[feature matrix](docs/feature-matrix.md)、外部assetの条件は[NOTICE.md](NOTICE.md)を参照してください。
 

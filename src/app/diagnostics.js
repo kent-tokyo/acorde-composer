@@ -93,7 +93,10 @@ function showDiagnostics(report) {
   }
   lastDiagnosticsReport = report || null;
   const diagnostics = Array.isArray(report?.diagnostics) ? report.diagnostics : [];
-  const losses = diagnostics.filter((item) => item?.loss_reason).length;
+  // Layout hints such as positions are expected to be dropped and can number
+  // in the hundreds; they come last, as one line, so real losses stay visible.
+  const layout = diagnostics.filter((item) => ['musicxml.unsupported-render-attribute', 'mscx.harmony-position'].includes(item?.code));
+  const losses = diagnostics.filter((item) => item?.loss_reason && !layout.includes(item)).length;
   const host = $('diagnostics');
   host.classList.toggle('hidden', diagnostics.length === 0);
   host.setAttribute('role', diagnostics.length ? 'status' : 'none');
@@ -103,9 +106,6 @@ function showDiagnostics(report) {
     const heading = document.createElement('strong');
     heading.textContent = `${String(report?.format || 'score')} · ${diagnostics.length} diagnostic${diagnostics.length > 1 ? 's' : ''}${losses ? ` · ${losses} loss` : ''}`;
     const detail = document.createElement('span');
-    // Layout hints such as positions are expected to be dropped and can number
-    // in the hundreds; they come last, as one line, so real losses stay visible.
-    const layout = diagnostics.filter((item) => item?.code === 'musicxml.unsupported-render-attribute');
     detail.textContent = window.AcordeFidelity.summarizeDiagnostics(diagnostics.filter((item) => !layout.includes(item)))
       .map(
         ({ item, count }) =>

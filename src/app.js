@@ -362,6 +362,7 @@ const arrangeDialog = window.AcordeArrange.install({
   preview: async (score) => {
     const context = await audioBackend.resume();
     audioBackend.setMasterControls(mixerState.master);
+    await loadRecordedInstruments(audioBackend, score);
     const events = await window.acorde.playbackEvents(score, { bpm: Number($('bpm-select').value) || null });
     // The accompaniment preview sounds like the part it is written for.
     audioBackend.schedule(
