@@ -2,6 +2,7 @@
 
 [![Version](https://img.shields.io/github/package-json/v/kent-tokyo/acorde-composer?label=version)](CHANGELOG.md)
 [![CI](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/kent-tokyo/acorde-composer/actions/workflows/ci.yml?query=branch%3Amain)
+[![codecov](https://codecov.io/gh/kent-tokyo/acorde-composer/graph/badge.svg?branch=main)](https://codecov.io/gh/kent-tokyo/acorde-composer)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#许可证)
 
 一款以本地处理为主、在浏览器中运行、支持 MusicXML、MIDI 和 ABC 的乐谱编辑器，也能打开 MuseScore、Guitar Pro、MEI、Humdrum `**kern` 和 Plaine & Easie 文件。音乐处理只使用 [`acorde`](https://github.com/kent-tokyo/acorde)；它以 WebAssembly 形式在 Web Worker 中运行，乐谱数据不会离开本机。
