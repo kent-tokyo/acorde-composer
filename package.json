@@ -28,6 +28,7 @@
     "check:candidate:json": "node scripts/check-release-candidate.cjs --json",
     "check:candidate:strict": "node scripts/check-release-candidate.cjs --json --strict-dependency",
     "test": "node --test lib/*.test.cjs",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-exclude=lib/*.test.cjs --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov-node.info lib/*.test.cjs",
     "bench:engine": "node scripts/benchmark-engine.cjs",
     "bench:performance": "node scripts/run-performance-benchmark.cjs",
     "bench:cold-start": "node scripts/benchmark-cold-start.cjs",
